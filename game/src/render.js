@@ -15,7 +15,9 @@ export function cardElement(cardId, { keyHint = null, resonant = false } = {}) {
   const def = CARDS[cardId];
   const suit = SUITS[def.suit];
   const el = document.createElement('div');
-  el.className = `card${resonant ? ' resonant' : ''}`;
+  const rarityFrame = def.rarity.startsWith('rare') ? ' frame-rare'
+    : def.rarity.endsWith('+') ? ' frame-upgraded' : '';
+  el.className = `card${resonant ? ' resonant' : ''}${rarityFrame}`;
   el.dataset.cardId = cardId;
   el.innerHTML = `
     <div class="cost">${def.cost}</div>

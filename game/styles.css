@@ -153,6 +153,8 @@ body{
 .card .key-hint{position:absolute;bottom:5px;right:8px;font-size:11px;font-weight:800;color:#92600a;
   border:1px solid #c9a44a;border-radius:4px;padding:0 5px;background:rgba(255,255,255,.6)}
 .card.resonant{box-shadow:0 14px 28px rgba(0,0,0,.55),0 0 22px rgba(251,191,36,.95)}
+.card.frame-rare{border-color:#7c3aed;box-shadow:0 14px 28px rgba(0,0,0,.55),0 0 16px rgba(167,139,250,.75)}
+.card.frame-upgraded{border-color:#f59e0b;background:linear-gradient(170deg,#fffbeb,#fef3c7 55%,#fde68a)}
 .card.dealt{animation:deal-in .5s cubic-bezier(.2,1.4,.4,1) backwards}
 @keyframes deal-in{from{transform:translateY(190px) rotate(9deg);opacity:0}}
 .card.fly{position:fixed;z-index:60;pointer-events:none;margin:0;

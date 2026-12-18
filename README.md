@@ -16,7 +16,13 @@ rice terraces; win them back one hand at a time.
   🌱 Seed, ☾ Scythe) in a turn and the second card's damage and Block
   grow by +3. Suits differ by colour and shape, never text alone.
 - **Grow your deck** — deck 10, draw 5, 3 energy a turn. Beat a warden,
-  draft 1 of 3 cards, heal 10, face the next.
+  draft 1 of 3 cards (upgraded `+` cards from the second warden) or take
+  a relic (Sun Dial, Rain Barrel, Golden Sickle, Terrace Heart), heal 10.
+- **Floodgate** — play a Rain card and your Block stays standing next turn.
+- **Enrage** — below 30% HP a warden's blows land harder, shown in its intent.
+- **Hover preview** — exact damage through Block and the foe's HP after,
+  Resonance and Floodgate included; lethal is called out.
+- **Endless Harvest** — after victory, the wardens return stronger every cycle.
 
 Painted gouache art (terraces, the Drought King, a 3×3 card-art sheet),
 synthesized WebAudio sound, particle bursts, floating damage numbers,
