@@ -239,7 +239,7 @@ function playerEndTurn() {
 }
 
 function onWardenDown() {
-  const last = run.act >= WARDENS.length - 1;
+  const last = run.act >= WARDENS.length - 1 && !run.endless;
   showBanner(last ? 'THE RAIN RETURNS!' : 'WARDEN FELLED!');
   burst(innerWidth / 2, innerHeight * 0.3,
     ['#fbbf24', '#4ade80', '#38bdf8', '#f472b6'], 70, 8);
@@ -253,7 +253,7 @@ function showReward() {
   run.relicOffer = relicOffer(run);
   const relic = run.relicOffer ? RELICS[run.relicOffer] : null;
   overlay(`
-    <div class="overlay-head">🌾 ${WARDENS[run.act].name} is felled!</div>
+    <div class="overlay-head">🌾 ${run.battle.warden.name} is felled!</div>
     <p class="overlay-sub">The terraces breathe again. Draft one card — or take the relic — and heal 10 HP.</p>
     <div class="reward-row" id="reward-row"></div>
     ${relic ? `<button class="relic-btn" id="btn-relic">${relic.icon} TAKE THE RELIC: ${relic.name} — ${relic.text}</button>` : ''}
@@ -276,8 +276,8 @@ function showReward() {
 function nextWarden(cardId, relicId = null) {
   claimReward(run, cardId, relicId);
   hideResonance();
-  showBanner(`WARDEN ${['I', 'II', 'III'][run.act]}`);
-  setLog(`${WARDENS[run.act].name} awaits — intent shown above.`);
+  showBanner(run.endless ? `WARDEN ${run.felled + 1}` : `WARDEN ${['I', 'II', 'III'][run.act]}`);
+  setLog(`${run.battle.warden.name} awaits — intent shown above.`);
   refresh(new Set(run.battle.hand.map((c) => c.uid)));
   sfx.deal();
 }
@@ -293,14 +293,26 @@ function showVictory() {
       <div class="how-box"><h3>🏆 RUN COMPLETE</h3><p>Scarecrow, Sun-Eater and Drought King — beaten in one run.</p></div>
       <div class="how-box"><h3>☀ BEST TRICK</h3><p>Suit Resonance: two matching suits in a turn, +3 on the second.</p></div>
     </div>
-    <button class="big-btn" id="btn-again">↻ &nbsp;PLAY AGAIN</button>`);
+    <button class="big-btn" id="btn-endless">∞ &nbsp;ENDLESS HARVEST</button>
+    <br><button class="skip-link" id="btn-again">or start a fresh run</button>`);
   $('btn-again').addEventListener('click', () => { closeOverlay(); beginRun(); });
+  $('btn-endless').addEventListener('click', () => {
+    closeOverlay();
+    run.endless = true;
+    run.act = WARDENS.length;
+    run.felled = WARDENS.length;
+    startBattle(run);
+    showBanner('ENDLESS HARVEST');
+    setLog('The wardens return, stronger. How many can you fell?');
+    refresh(new Set(run.battle.hand.map((c) => c.uid)));
+  });
 }
 
 function showDefeat() {
   overlay(`
     <div class="overlay-head">☾ DEFEAT — THE FIELDS CRACK</div>
-    <p class="overlay-sub">${WARDENS[run.act].name} keeps the terraces dry… this time.<br>
+    <p class="overlay-sub">${run.battle.warden.name} keeps the terraces dry… this time.
+    ${run.endless ? `You felled ${run.felled || 0} wardens in the Endless Harvest.` : ''}<br>
     Tip: save Block for the HEAVY intent, and chain one suit for Resonance.</p>
     <button class="big-btn" id="btn-retry">↻ &nbsp;TRY THE HARVEST AGAIN</button>`);
   sfx.defeat();

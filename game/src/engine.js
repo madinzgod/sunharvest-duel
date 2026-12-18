@@ -39,8 +39,22 @@ export function newRun(seed) {
   };
 }
 
+export function wardenFor(run) {
+  if (run.act < WARDENS.length) return WARDENS[run.act];
+  // Endless Harvest: the wardens return, stronger every cycle.
+  const cycle = Math.floor(run.act / WARDENS.length);
+  const base = WARDENS[run.act % WARDENS.length];
+  return {
+    name: `${base.name} ✦${cycle + 1}`,
+    title: `endless harvest, cycle ${cycle + 1}`,
+    hp: Math.round(base.hp * (1 + cycle * 0.35)),
+    cycle: base.cycle.map(([kind, n]) =>
+      [kind, kind === 'charge' ? n : n + cycle * 2]),
+  };
+}
+
 export function startBattle(run) {
-  const warden = WARDENS[run.act];
+  const warden = wardenFor(run);
   const battle = {
     warden, foeHp: warden.hp, foeMaxHp: warden.hp, foeBlock: 0,
     heroBlock: 0, energy: HERO.energy, turn: 1,
@@ -65,7 +79,7 @@ export function currentIntent(battle) {
   // Enrage: below 30% HP the warden's blows land 3 harder — shown in
   // the intent, so the player can plan the finishing turn around it.
   const amount = (kind === 'attack' || kind === 'heavy') && isEnraged(battle)
-    ? base + 3 : base;
+    ? base + 2 : base;
   const weakened = kind === 'attack' || kind === 'heavy'
     ? Math.max(0, amount - battle.weaken) : amount;
   return { kind, amount, weakened, enraged: isEnraged(battle) };
@@ -215,7 +229,8 @@ export function claimReward(run, cardId, relicId = null) {
   }
   run.heroHp = Math.min(run.heroMaxHp, run.heroHp + 10);
   run.act++;
-  if (run.act >= WARDENS.length) { run.phase = 'victory'; return; }
+  run.felled = (run.felled || 0) + 1;
+  if (run.act >= WARDENS.length && !run.endless) { run.phase = 'victory'; return; }
   startBattle(run);
 }
 
