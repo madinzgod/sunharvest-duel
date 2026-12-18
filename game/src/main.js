@@ -38,8 +38,12 @@ document.addEventListener('keydown', (e) => {
 function overlay(html) {
   $('overlay-card').innerHTML = html;
   $('overlay').classList.remove('hidden');
+  document.body.classList.add('overlay-open');
 }
-function closeOverlay() { $('overlay').classList.add('hidden'); }
+function closeOverlay() {
+  $('overlay').classList.add('hidden');
+  document.body.classList.remove('overlay-open', 'title-screen');
+}
 
 function suitLegend() {
   return Object.values(SUITS).map((s) => `${s.icon} ${s.label}`).join(' &nbsp;·&nbsp; ');
@@ -47,16 +51,17 @@ function suitLegend() {
 
 function showTitle(helpOnly = false) {
   run.phase = 'title';
+  document.body.classList.add('title-screen');
   overlay(`
     <div class="game-title">SUNHARVEST<br><span class="duel">DUEL</span></div>
     <p class="tagline">The Drought King has cracked the terraces. Win them back, one hand at a time.</p>
     <div class="how-row">
       <div class="how-box"><h3>⚔ READ THE INTENT</h3>
-        <p>Every warden shows its next move. Block the heavy blow, race the guard, weaken the charge.</p></div>
-      <div class="how-box"><h3>☀ SUIT RESONANCE</h3>
-        <p>Play two cards of one suit in a turn and the second hits +3 harder. ${suitLegend()}</p></div>
-      <div class="how-box"><h3>🌊 FLOODGATE + DRAFT</h3>
-        <p>Play a 💧 Rain card and your Block stays standing next turn. Beat a warden, draft 1 of 3 cards, heal 10.</p></div>
+        <p>Every warden shows its next move — and breaks into a named PHASE 2 below half HP. Block the heavy, race the guard.</p></div>
+      <div class="how-box"><h3>🔗 COMBO CHAIN</h3>
+        <p>Matching suits chain: +3, then +5, then +7. A full hand of one suit is the biggest swing in the game. ${suitLegend()}</p></div>
+      <div class="how-box"><h3>🌾 SEASON WHEEL</h3>
+        <p>The season turns every round — ☀→💧→🌱→☾. Cards in season hit +2 harder. Draft cards and relics between wardens.</p></div>
     </div>
     <button class="big-btn" id="btn-start">${helpOnly ? 'BACK TO THE DUEL' : '▶ &nbsp;BEGIN THE HARVEST'}</button>
     <p class="tagline" style="font-size:15px">Click a card or press 1–9 · Space ends your turn · 3 energy, draw 5</p>`);
@@ -101,13 +106,14 @@ function showPreview(instance, el) {
   const bits = [];
   if (p.damage) bits.push(`⚔ ${p.through} damage → foe ${p.foeAfter} HP`);
   if (p.block) bits.push(`🛡 +${p.block} Block`);
-  if (p.resonance) bits.push('☀ RESONANCE +3');
+  if (p.resonance) bits.push(`🔗 CHAIN ×${p.chain + 1} +${p.bonus}`);
+  else if (p.season) bits.push('🌾 IN SEASON +2');
   if (p.floodgate) bits.push('🌊 Floodgate: Block stays');
   preview.textContent = (p.lethal ? '💀 LETHAL — ' : '') + (bits.join(' · ') || p.def.name);
   preview.className = p.lethal ? 'lethal' : '';
   const foe = $('foe-card').getBoundingClientRect();
   preview.style.left = `${foe.left + foe.width / 2 - 130}px`;
-  preview.style.top = `${foe.bottom + 12}px`;
+  preview.style.top = `${foe.bottom + 10}px`;
 }
 function hidePreview() {
   const preview = document.getElementById('preview');
@@ -145,6 +151,13 @@ function playFromHand(instance, el = null) {
     applyEvents(result);
     busy = false;
     refresh();
+    const b = run.battle;
+    if (!b.over && !b.phase2Announced && b.foeHp <= b.foeMaxHp * 0.5) {
+      b.phase2Announced = true;
+      showBanner(`👑 ${b.warden.phase2 || 'PHASE 2'}!`, 1600);
+      addTrauma(0.65);
+      sfx.hurt();
+    }
     if (run.battle.over && run.battle.won) onWardenDown();
   });
 }
@@ -169,11 +182,11 @@ function flyCard(el, done) {
   setTimeout(() => { clone.remove(); done(); }, 430);
 }
 
-function applyEvents({ def, resonance, events }) {
+function applyEvents({ def, resonance, season, chain, bonus, events }) {
   const foe = centerOf($('foe-card'));
   const hero = centerOf($('hero-panel'));
   if (resonance) {
-    showResonance(def.suit, run.battle.chain);
+    showResonance(def.suit, chain, bonus, season);
     sfx.resonance();
     burst(innerWidth / 2, innerHeight * 0.42, ['#fbbf24', '#fff7cc', '#f59e0b'], 30, 6);
   }
@@ -331,10 +344,11 @@ function stageShot(kind) {
     run.relics = ['sun_dial', 'rain_barrel'];
     run.battle.heroBlock = 8;
     run.battle.floodgate = true;
-    run.battle.suitsThisTurn = { sun: 1 };
-    run.battle.chain = 1;
-    showResonance('sun', 1);
-    setLog('Sunburst deals 16 (resonance!) · Floodgate open — Block stays');
+    run.battle.suitsThisTurn = { sun: 2 };
+    run.battle.chain = 2;
+    run.battle.phase2Announced = true;
+    showResonance('sun', 2, 11, true);
+    setLog('Sunburst deals 24 (chain ×3, in season!) · Floodgate open — Block stays');
     refresh();
     const sunCard = run.battle.hand.find((c) => CARDS[c.cardId].suit === 'sun')
       || run.battle.hand[0];

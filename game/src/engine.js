@@ -1,10 +1,35 @@
 // SUNHARVEST DUEL rules engine: pure state, no DOM, seeded RNG.
 // Zones: drawPile / hand / discardPile / limbo (the card being played).
 // Every card instance has a unique id and lives in exactly one zone.
-import { CARDS, HERO, RELICS, RESONANCE_BONUS, STARTER_DECK, WARDENS, REWARD_POOL } from './cards.js';
+import {
+  CARDS, HERO, RELICS, RESONANCE_BONUS, SEASON_BONUS, SEASONS,
+  STARTER_DECK, WARDENS, REWARD_POOL,
+} from './cards.js';
 
-export function resonanceBonus(run) {
-  return run.relics.includes('sun_dial') ? RESONANCE_BONUS + 2 : RESONANCE_BONUS;
+// Combo Chain (v7): Resonance no longer pays a flat +3. The second
+// matching suit pays +3, the third +5, the fourth +7 — chaining a
+// whole hand of one suit is the biggest swing in the game, and the
+// chain counter is shown on the banner so the player can chase it.
+export function resonanceBonus(run, chain = 1) {
+  const base = run.relics.includes('sun_dial') ? RESONANCE_BONUS + 2 : RESONANCE_BONUS;
+  return base + Math.max(0, chain - 1) * 2;
+}
+
+// Season Wheel: turn 1 is Sun, then Rain, Seed, Scythe, repeat.
+// Deterministic and visible one turn ahead (nextSeason).
+export function seasonOf(battle) {
+  return SEASONS[(battle.turn - 1) % SEASONS.length];
+}
+export function nextSeason(battle) {
+  return SEASONS[battle.turn % SEASONS.length];
+}
+export function inSeason(battle, suit) {
+  return seasonOf(battle) === suit;
+}
+
+// Boss phase 2: below half HP the warden breaks (see cards.js).
+export function inPhase2(battle) {
+  return battle.foeHp > 0 && battle.foeHp <= battle.foeMaxHp * 0.5;
 }
 
 export function makeRng(seed) {
@@ -47,6 +72,7 @@ export function wardenFor(run) {
   return {
     name: `${base.name} ✦${cycle + 1}`,
     title: `endless harvest, cycle ${cycle + 1}`,
+    phase2: base.phase2,
     hp: Math.round(base.hp * (1 + cycle * 0.35)),
     cycle: base.cycle.map(([kind, n]) =>
       [kind, kind === 'charge' ? n : n + cycle * 2]),
@@ -61,7 +87,7 @@ export function startBattle(run) {
     drawPile: shuffle(run.deck.map((c) => makeInstance(c.cardId)), run.rng),
     hand: [], discardPile: [], limbo: [],
     intentIndex: 0, weaken: 0, suitsThisTurn: {}, chain: 0, floodgate: false,
-    attackedThisTurn: false,
+    attackedThisTurn: false, phase2Announced: false,
     foeHandSize: 5, over: false, won: false,
   };
   run.battle = battle;
@@ -76,13 +102,14 @@ export function isEnraged(battle) {
 
 export function currentIntent(battle) {
   const [kind, base] = battle.warden.cycle[battle.intentIndex % battle.warden.cycle.length];
-  // Enrage: below 30% HP the warden's blows land 3 harder — shown in
-  // the intent, so the player can plan the finishing turn around it.
+  // Phase 2 (<50% HP): blows +2. Enrage (<30%): +2 more. Both are
+  // folded into the shown intent number, never hidden.
+  const phaseBonus = (kind === 'attack' || kind === 'heavy') && inPhase2(battle) ? 1 : 0;
   const amount = (kind === 'attack' || kind === 'heavy') && isEnraged(battle)
-    ? base + 2 : base;
+    ? base + 2 + phaseBonus : base + phaseBonus;
   const weakened = kind === 'attack' || kind === 'heavy'
     ? Math.max(0, amount - battle.weaken) : amount;
-  return { kind, amount, weakened, enraged: isEnraged(battle) };
+  return { kind, amount, weakened, enraged: isEnraged(battle), phase2: inPhase2(battle) };
 }
 
 export function drawCards(run, n) {
@@ -121,14 +148,16 @@ export function playCard(run, instance) {
   const resonance = seen >= 1;
   b.suitsThisTurn[def.suit] = seen + 1;
   b.chain = resonance ? b.chain + 1 : 0;
+  const season = inSeason(b, def.suit);
+  const bonus = (resonance ? resonanceBonus(run, b.chain) : 0)
+    + (season ? SEASON_BONUS : 0);
   // Floodgate: any Rain card played this turn keeps your Block
   // standing into the next turn instead of washing away.
   if (def.suit === 'rain') b.floodgate = true;
 
   const events = [];
   for (const [op, base] of def.ops) {
-    let amount = resonance && (op === 'dmg' || op === 'block')
-      ? base + resonanceBonus(run) : base;
+    let amount = (op === 'dmg' || op === 'block') ? base + bonus : base;
     if (op === 'dmg' && run.relics.includes('golden_sickle') && !b.attackedThisTurn) {
       amount += 4;
       events.push({ type: 'relic', amount: 4, resonance });
@@ -154,12 +183,16 @@ export function playCard(run, instance) {
     } else if (op === 'weaken') {
       b.weaken += amount;
       events.push({ type: 'weaken', amount, resonance });
+    } else if (op === 'season_draw') {
+      // Season payoff op: only pays when the card's suit is in season.
+      const drawn = season ? drawCards(run, amount) : [];
+      events.push({ type: 'draw', amount: drawn.length, drawn, resonance, season });
     }
   }
   b.limbo = b.limbo.filter((c) => c !== instance);
   b.discardPile.push(instance);
   if (b.foeHp <= 0) { b.over = true; b.won = true; }
-  return { def, resonance, events };
+  return { def, resonance, season, chain: b.chain, bonus, events };
 }
 
 // Ends the player turn: discard hand, foe acts on its shown intent,
@@ -169,6 +202,10 @@ export function endTurn(run) {
   if (!b || b.over) return null;
   b.discardPile.push(...b.hand);
   b.hand = [];
+  // Phase 2 rooting: the broken warden braces for 5 Block each turn
+  // before it acts — chip damage stops working, burst or weaken wins.
+  const rooted = inPhase2(b) ? 3 : 0;
+  if (rooted) b.foeBlock += rooted;
   const intent = currentIntent(b);
   let dealt = 0;
   if (intent.kind === 'attack' || intent.kind === 'heavy') {
@@ -178,7 +215,7 @@ export function endTurn(run) {
   } else if (intent.kind === 'guard') {
     b.foeBlock += intent.amount;
   }
-  const action = { ...intent, dealt };
+  const action = { ...intent, dealt, rooted, season: seasonOf(b) };
   b.intentIndex++;
   b.weaken = 0;
   if (run.heroHp <= 0) { b.over = true; b.won = false; run.phase = 'defeat'; return action; }
@@ -240,11 +277,14 @@ export function previewCard(run, instance) {
   const b = run.battle;
   const def = CARDS[instance.cardId];
   const resonance = (b.suitsThisTurn[def.suit] || 0) >= 1;
+  const season = inSeason(b, def.suit);
+  const chain = resonance ? b.chain + 1 : 0;
+  const bonus = (resonance ? resonanceBonus(run, chain) : 0)
+    + (season ? SEASON_BONUS : 0);
   let damage = 0, block = 0, sickleLeft = run.relics.includes('golden_sickle')
     && !b.attackedThisTurn;
   for (const [op, base] of def.ops) {
-    const amount = resonance && (op === 'dmg' || op === 'block')
-      ? base + resonanceBonus(run) : base;
+    const amount = (op === 'dmg' || op === 'block') ? base + bonus : base;
     if (op === 'dmg') {
       damage += amount + (sickleLeft ? 4 : 0);
       sickleLeft = false;
@@ -253,7 +293,7 @@ export function previewCard(run, instance) {
   }
   const through = Math.max(0, damage - b.foeBlock);
   return {
-    def, resonance, damage, block, through,
+    def, resonance, season, chain, bonus, damage, block, through,
     foeAfter: Math.max(0, b.foeHp - through),
     lethal: through >= b.foeHp && damage > 0,
     floodgate: def.suit === 'rain',

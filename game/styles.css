@@ -74,8 +74,22 @@ body{
 #intent.charge{background:linear-gradient(90deg,#6d28d9,#b91c1c);border-color:#c4b5fd}
 
 /* ---------- middle ---------- */
-#mid-zone{position:absolute;left:0;right:0;top:47%;z-index:15;
+#mid-zone{position:absolute;left:330px;right:0;top:51%;z-index:15;
   display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+#battle-log{background:rgba(8,24,15,.72);border-radius:999px;padding:3px 16px}
+#phase-badge{margin-top:8px;display:block;width:fit-content;background:linear-gradient(90deg,#7f1d1d,#991b1b);
+  border:1px solid #fca5a5;border-radius:999px;padding:4px 14px;font-weight:900;
+  font-size:13px;letter-spacing:1px;color:#fee2e2;box-shadow:0 0 18px rgba(220,38,38,.7)}
+#foe-card.phase2{border-color:#f87171;box-shadow:0 0 30px rgba(220,38,38,.55),var(--shadow)}
+#season-wheel{display:flex;gap:8px;align-items:center;margin-top:10px;
+  background:rgba(255,248,231,.08);border:1px solid rgba(251,191,36,.4);
+  border-radius:999px;padding:5px 12px}
+.season-label{font-size:10px;font-weight:900;letter-spacing:2px;color:#bfe3c8}
+.season-now{font-weight:900;font-size:15px;color:#fff;border-radius:999px;padding:2px 12px}
+#season-next{font-size:12px;font-weight:700;color:#cde8d2}
+#chain-meter{margin-top:8px;background:linear-gradient(90deg,#713f12,#b45309);
+  border:1px solid var(--gold-bright);border-radius:999px;padding:4px 12px;
+  font-size:12.5px;font-weight:900;color:#fef9c3}
 #resonance{display:flex;gap:10px;align-items:center;background:rgba(120,53,15,.9);
   border:2px solid var(--gold-bright);color:#fff7d6;border-radius:999px;
   padding:7px 20px;font-weight:900;font-size:17px;letter-spacing:1px;
@@ -127,8 +141,8 @@ body{
 .pile b{font-size:19px;color:var(--cream)}
 .pile small{display:block;font-size:10px;letter-spacing:1px;color:#bfe3c8;text-transform:uppercase}
 
-#hand{display:flex;justify-content:center;align-items:flex-end;flex:1;padding:0 8px}
-.card{position:relative;width:156px;height:218px;margin:0 -11px;flex:none;cursor:pointer;
+#hand{display:flex;justify-content:center;align-items:flex-end;flex:1;padding:0 8px 10px}
+.card{position:relative;width:152px;height:212px;margin:0 -9px;flex:none;cursor:pointer;
   border-radius:14px;background:linear-gradient(170deg,#fffdf4,var(--cream) 55%,#f3e2b3);
   color:var(--ink);border:3px solid #a16207;box-shadow:0 14px 28px rgba(0,0,0,.55);
   transform-origin:50% 115%;transition:transform .18s ease,box-shadow .18s ease;
@@ -145,7 +159,13 @@ body{
   box-shadow:0 3px 8px rgba(0,0,0,.4)}
 .suit-sun{background:#d97706}.suit-rain{background:#0284c7}
 .suit-seed{background:#16a34a}.suit-scythe{background:#dc2626}
-.card .art{height:96px;background-size:300% 300%;border-bottom:3px solid #a16207}
+.card .art{height:104px;background-size:300% 300%;border-bottom:3px solid #a16207}
+/* suit-coloured frames: the suit reads from across the table */
+.card.frame-sun{border-color:#d97706}.card.frame-rain{border-color:#0284c7}
+.card.frame-seed{border-color:#16a34a}.card.frame-scythe{border-color:#dc2626}
+.card.in-season{box-shadow:0 14px 28px rgba(0,0,0,.55),0 0 24px rgba(74,222,128,.95)}
+.season-tag{position:absolute;bottom:5px;left:8px;font-size:10px;font-weight:900;
+  letter-spacing:.6px;color:#14532d;background:#86efac;border-radius:4px;padding:1px 6px}
 .card .cname{font-size:16.5px;font-weight:900;text-align:center;padding:6px 6px 1px;line-height:1.12}
 .card .ctype{font-size:10.5px;font-weight:800;letter-spacing:1.6px;text-align:center;text-transform:uppercase}
 .card .ctext{font-size:14.5px;line-height:1.28;text-align:center;padding:5px 10px;font-weight:600}
@@ -182,8 +202,15 @@ body{
 @keyframes flash-hit{0%{filter:brightness(2.1) saturate(.4)}100%{filter:none}}
 
 /* ---------- overlays: title / reward / win / lose / help ---------- */
+/* v7: while an overlay is open the battle UI is fully hidden — the
+   v6 title screen showed ghost panels and a doubled logo through it. */
+body.overlay-open #topbar,body.overlay-open #foe-zone,
+body.overlay-open #mid-zone,body.overlay-open #hero-zone{opacity:0;pointer-events:none}
+#topbar,#foe-zone,#mid-zone,#hero-zone{transition:opacity .25s ease}
+body.title-screen #backdrop{background-image:url("assets/keyart.jpg")}
+body.title-screen #overlay{background:linear-gradient(rgba(4,26,14,.28),rgba(4,26,14,.58))}
 #overlay{position:absolute;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;
-  background:linear-gradient(rgba(4,26,14,.55),rgba(4,26,14,.78))}
+  background:linear-gradient(rgba(4,26,14,.42),rgba(4,26,14,.72))}
 #overlay-card{text-align:center;max-width:1060px;padding:26px 40px}
 .game-title{font-size:92px;font-weight:900;letter-spacing:5px;line-height:.98;color:var(--cream);
   text-shadow:0 4px 0 #7c4a03,0 10px 42px rgba(0,0,0,.85)}

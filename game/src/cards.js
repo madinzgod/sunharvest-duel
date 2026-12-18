@@ -8,6 +8,14 @@
 
 export const RESONANCE_BONUS = 3;
 
+// Season Wheel (v7): the season turns every round — Sun, Rain, Seed,
+// Scythe, repeat. A card whose suit matches the season is IN SEASON:
+// its damage and Block grow by SEASON_BONUS, stacking with Resonance.
+// The wheel is always visible, so planning a hand around next
+// season is a real decision, not a dice roll.
+export const SEASON_BONUS = 2;
+export const SEASONS = ['sun', 'rain', 'seed', 'scythe'];
+
 export const SUITS = {
   sun:    { icon: '☀', label: 'SUN',    css: 'suit-sun' },
   rain:   { icon: '💧', label: 'RAIN',   css: 'suit-rain' },
@@ -15,14 +23,17 @@ export const SUITS = {
   scythe: { icon: '☾', label: 'SCYTHE', css: 'suit-scythe' },
 };
 
-// art = panel index in assets/cardart.jpg (3x3 painted sheet):
-// 0 terraces  1 rain sprouts  2 glowing seed
-// 3 scythe    4 water buffalo 5 river fish
-// 6 rice basket 7 firefly hut 8 storm wind
+// art = panel index in assets/cardart.jpg (3x3 painted sheet, v7:
+// every panel a different dominant colour so suits read at a glance):
+// 0 gold sunrise terraces  1 turquoise monsoon  2 night glowing seed
+// 3 crimson sickle         4 white buffalo      5 red koi rapids
+// 6 rice basket hut        7 purple firefly hut 8 teal storm wind
+// Starters each own a panel: scythe=3 crimson, guard=2 night seed,
+// sunburst=0 gold, rain=1 turquoise — no two starter arts alike.
 export const CARDS = {
   scythe_slash: { name: 'Scythe Slash', suit: 'scythe', cost: 1, art: 3, rarity: 'starter',
     text: 'Deal <b>6</b> damage.', ops: [['dmg', 6]] },
-  terrace_guard: { name: 'Terrace Guard', suit: 'seed', cost: 1, art: 0, rarity: 'starter',
+  terrace_guard: { name: 'Terrace Guard', suit: 'seed', cost: 1, art: 2, rarity: 'starter',
     text: 'Gain <b>5</b> Block.', ops: [['block', 5]] },
   sunburst: { name: 'Sunburst', suit: 'sun', cost: 2, art: 0, rarity: 'starter',
     text: 'Deal <b>13</b> damage.', ops: [['dmg', 13]] },
@@ -59,6 +70,19 @@ export const CARDS = {
     text: 'Deal <b>11</b> damage. Gain <b>9</b> Block.', ops: [['dmg', 11], ['block', 9]] },
   sky_mirror: { name: 'Sky Mirror Paddy', suit: 'rain', cost: 1, art: 5, rarity: 'rare',
     text: 'Gain <b>6</b> Block. Gain <b>1</b> energy.', ops: [['block', 6], ['energy', 1]] },
+
+  // v7 season payoffs: one per suit, priced for the turn their season
+  // lands — hold them for the wheel or spend them plain.
+  solstice_blade: { name: 'Solstice Blade', suit: 'sun', cost: 2, art: 7, rarity: 'rare',
+    text: 'Deal <b>10</b> damage. If in season, draw <b>1</b>.',
+    ops: [['dmg', 10], ['season_draw', 1]] },
+  deluge_gate: { name: 'Deluge Gate', suit: 'rain', cost: 2, art: 8, rarity: 'rare',
+    text: 'Gain <b>9</b> Block. Weaken the foe by <b>2</b>.',
+    ops: [['block', 9], ['weaken', 2]] },
+  root_bastion: { name: 'Root Bastion', suit: 'seed', cost: 1, art: 4, rarity: 'common',
+    text: 'Gain <b>4</b> Block. Heal <b>3</b>.', ops: [['block', 4], ['heal', 3]] },
+  crimson_reap: { name: 'Crimson Reap', suit: 'scythe', cost: 2, art: 6, rarity: 'rare',
+    text: 'Deal <b>8</b> damage. Heal <b>4</b>.', ops: [['dmg', 8], ['heal', 4]] },
 };
 
 // Upgraded (+) versions: every draftable card, damage and Block +3,
@@ -87,12 +111,20 @@ export const REWARD_POOL = Object.keys(CARDS)
 // The three wardens of the run. Intent cycles are fixed and readable:
 // the player always sees the next move and can counter it (block the
 // heavy, race the guard, weaken the charge). Damage grows each act.
+// phase2 (v7): below half HP each warden breaks into a second phase —
+// named on screen, blows land +1 harder and it roots itself for
+// 3 Block every turn (sim-tuned: 5 Block/turn crashed the greedy bot
+// from 73% to 23% wins; 3 lands at 63%, hard but fair). The intent
+// shows the numbers, so the phase is a planning problem, never a surprise.
 export const WARDENS = [
   { name: 'The Cracked Scarecrow', title: 'first warden of the dry rows', hp: 52,
+    phase2: 'STRAW UNBOUND',
     cycle: [['attack', 9], ['attack', 11], ['guard', 9], ['heavy', 16]] },
   { name: 'The Sun-Eater', title: 'second warden, drinker of noon', hp: 72,
+    phase2: 'ECLIPSE HUNGER',
     cycle: [['attack', 11], ['charge', 0], ['heavy', 20], ['guard', 11], ['attack', 13]] },
   { name: 'The Drought King', title: 'last warden of the cracked fields', hp: 96,
+    phase2: 'THE CRACKED CROWN',
     cycle: [['attack', 12], ['attack', 14], ['guard', 13], ['charge', 0], ['heavy', 23]] },
 ];
 

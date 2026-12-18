@@ -12,9 +12,16 @@ rice terraces; win them back one hand at a time.
 
 - **Read the intent** — every warden shows its next move (strike, heavy
   blow, guard, charge). Block the heavy, race the guard, weaken the charge.
-- **Suit Resonance** — play two cards of one suit (☀ Sun, 💧 Rain,
-  🌱 Seed, ☾ Scythe) in a turn and the second card's damage and Block
-  grow by +3. Suits differ by colour and shape, never text alone.
+- **Combo Chain** — matching suits (☀ Sun, 💧 Rain, 🌱 Seed, ☾ Scythe)
+  chain in one turn: the second card's damage and Block grow by +3,
+  the third by +5, the fourth by +7. Suits differ by colour, shape and
+  card-frame, never text alone.
+- **Season Wheel** — the season turns every round (☀→💧→🌱→☾, next
+  season always shown). Cards in season hit +2 harder, stacking with
+  the chain; four season-payoff cards reward holding for the wheel.
+- **Boss Phase 2** — below half HP each warden breaks into a named
+  phase (Straw Unbound, Eclipse Hunger, The Cracked Crown): blows +1,
+  roots for 3 Block a turn, enrage below 30% on top.
 - **Grow your deck** — deck 10, draw 5, 3 energy a turn. Beat a warden,
   draft 1 of 3 cards (upgraded `+` cards from the second warden) or take
   a relic (Sun Dial, Rain Barrel, Golden Sickle, Terrace Heart), heal 10.
@@ -24,7 +31,8 @@ rice terraces; win them back one hand at a time.
   Resonance and Floodgate included; lethal is called out.
 - **Endless Harvest** — after victory, the wardens return stronger every cycle.
 
-Painted gouache art (terraces, the Drought King, a 3×3 card-art sheet),
+Painted key art (keeper vs the Drought King across the cracked chasm),
+a 3×3 card-art sheet with a different dominant colour per panel,
 synthesized WebAudio sound, particle bursts, floating damage numbers,
 screen shake and card-fly animation. Keyboard: 1–9 play a card, Space
 ends the turn. Mouse: click a card.

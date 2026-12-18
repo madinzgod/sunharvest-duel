@@ -2,7 +2,9 @@
 // resonance banner and the run map. Pure presentation — all rules live
 // in engine.js, all data in cards.js.
 import { CARDS, RELICS, SUITS, WARDENS } from './cards.js';
-import { currentIntent } from './engine.js';
+import {
+  currentIntent, seasonOf, nextSeason, inSeason, inPhase2, resonanceBonus,
+} from './engine.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -11,13 +13,14 @@ export function artPosition(panel) {
   return `${col * 50}% ${row * 50}%`;
 }
 
-export function cardElement(cardId, { keyHint = null, resonant = false } = {}) {
+export function cardElement(cardId, { keyHint = null, resonant = false, season = false } = {}) {
   const def = CARDS[cardId];
   const suit = SUITS[def.suit];
   const el = document.createElement('div');
   const rarityFrame = def.rarity.startsWith('rare') ? ' frame-rare'
     : def.rarity.endsWith('+') ? ' frame-upgraded' : '';
-  el.className = `card${resonant ? ' resonant' : ''}${rarityFrame}`;
+  el.className = `card frame-${def.suit}${resonant ? ' resonant' : ''}`
+    + `${season ? ' in-season' : ''}${rarityFrame}`;
   el.dataset.cardId = cardId;
   el.innerHTML = `
     <div class="cost">${def.cost}</div>
@@ -27,6 +30,7 @@ export function cardElement(cardId, { keyHint = null, resonant = false } = {}) {
     <div class="cname">${def.name}</div>
     <div class="ctype" style="color:${suitColor(def.suit)}">${suit.icon} ${suit.label} · ${def.rarity}</div>
     <div class="ctext">${def.text}</div>
+    ${season ? '<div class="season-tag">IN SEASON +2</div>' : ''}
     ${keyHint ? `<div class="key-hint">${keyHint}</div>` : ''}`;
   return el;
 }
@@ -71,6 +75,25 @@ export function renderBattle(run, { dealtUids = new Set() } = {}) {
     + (intent.enraged ? ' 🔥 ENRAGED' : '')
     + (b.weaken && intent.weakened !== intent.amount ? ` (weakened from ${intent.amount})` : '');
   $('intent-icon').textContent = '';
+  const phase2 = inPhase2(b);
+  $('phase-badge').classList.toggle('hidden', !phase2);
+  if (phase2) {
+    $('phase-badge').textContent =
+      `👑 PHASE 2 — ${b.warden.phase2 || 'BROKEN'} · +3 Block/turn`;
+  }
+  $('foe-card').classList.toggle('phase2', phase2);
+
+  // Season wheel + combo chain meter in the hero panel.
+  const now = SUITS[seasonOf(b)], nxt = SUITS[nextSeason(b)];
+  $('season-now').textContent = `${now.icon} ${now.label} +2`;
+  $('season-now').className = `season-now ${now.css}`;
+  $('season-next').textContent = `next ${nxt.icon} ${nxt.label}`;
+  const chainEl = $('chain-meter');
+  chainEl.classList.toggle('hidden', b.chain < 1);
+  if (b.chain >= 1) {
+    chainEl.textContent =
+      `🔗 COMBO CHAIN ×${b.chain + 1} — next match +${resonanceBonus(run, b.chain + 1)}`;
+  }
 
   $('foe-hand').innerHTML = Array.from({ length: b.foeHandSize }, (_, i) => {
     const tilt = (i - (b.foeHandSize - 1) / 2) * 7;
@@ -94,7 +117,9 @@ export function renderBattle(run, { dealtUids = new Set() } = {}) {
   b.hand.forEach((instance, i) => {
     const def = CARDS[instance.cardId];
     const resonant = (b.suitsThisTurn[def.suit] || 0) >= 1;
-    const el = cardElement(instance.cardId, { keyHint: i + 1, resonant });
+    const el = cardElement(instance.cardId, {
+      keyHint: i + 1, resonant, season: inSeason(b, def.suit),
+    });
     if (b.energy < def.cost) el.classList.add('unplayable');
     if (dealtUids.has(instance.uid)) {
       el.classList.add('dealt');
@@ -114,12 +139,13 @@ function toggleBlock(el, amount) {
   el.textContent = `🛡 ${amount} Block`;
 }
 
-export function showResonance(suit, chain) {
+export function showResonance(suit, chain, bonus = 3, season = false) {
   const box = $('resonance');
   box.classList.remove('hidden');
   $('resonance-suit').textContent = SUITS[suit].icon;
   $('resonance-text').textContent =
-    `${SUITS[suit].label} RESONANCE${chain > 1 ? ` ×${chain + 1}` : ''} — damage & Block +3`;
+    `${SUITS[suit].label} ${chain > 1 ? `COMBO CHAIN ×${chain + 1}` : 'RESONANCE'}`
+    + ` — damage & Block +${bonus}${season ? ' (in season!)' : ''}`;
 }
 
 export function hideResonance() { $('resonance').classList.add('hidden'); }
