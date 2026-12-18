@@ -16,9 +16,21 @@ rice terraces; win them back one hand at a time.
   chain in one turn: the second card's damage and Block grow by +3,
   the third by +5, the fourth by +7. Suits differ by colour, shape and
   card-frame, never text alone.
-- **Season Wheel** — the season turns every round (☀→💧→🌱→☾, next
-  season always shown). Cards in season hit +2 harder, stacking with
-  the chain; four season-payoff cards reward holding for the wheel.
+- **Season Wheel** — a physical wheel in the hero panel turns one
+  quadrant every round (☀→💧→🌱→☾, needle on the current season,
+  next season labelled). Cards in season hit +2 harder, stacking
+  with the chain; four season-payoff cards reward holding for it.
+- **Terrace Rows** — board position is a decision: stand on the
+  HIGH, MID or LOW terrace and step one row per turn for free
+  (buttons or Q/E). HIGH deals +2 damage but blows taken land +3
+  harder; LOW gains +3 Block, +1 heal and shrugs 2 off every blow;
+  MID is safe and plain. The intent label already includes your
+  row, so stepping up to burst a guard turn or down to weather a
+  heavy is a read you make every round.
+- **Scry** — Rain Blessing and four new suit cards (Terrace Oracle,
+  High Sun Spear, Lowland Roots, Moonlit Reaping) peek at the top
+  of your draw pile; click one card to bury it at the bottom, or
+  keep the order. The next draw becomes a plan, not luck.
 - **Boss Phase 2** — below half HP each warden breaks into a named
   phase (Straw Unbound, Eclipse Hunger, The Cracked Crown): blows +1,
   roots for 3 Block a turn, enrage below 30% on top.
@@ -29,16 +41,23 @@ rice terraces; win them back one hand at a time.
 - **Mulligan + deck thinning** — redraw a dead opening hand once per
   battle; at the reward, remove a card instead of drafting to keep the
   deck lean. Each warden has its own painted portrait.
+- **Pile viewers** — deck, discard and draw piles are all clickable:
+  exact contents with counts (draw order honestly hidden).
 - **Enrage** — below 30% HP a warden's blows land harder, shown in its intent.
 - **Hover preview** — exact damage through Block and the foe's HP after,
-  Resonance and Floodgate included; lethal is called out.
+  Resonance, season, terrace row and Floodgate included; lethal is
+  called out.
+- **Balance, measured** — a greedy bot that steps terraces against
+  the intent and buries expensive scried cards wins 70.2% of 3,000
+  simulated runs (avg 21.7 HP left), up from 62.9% before rows and
+  scry: positioning rewards the read without deciding the run.
 - **Endless Harvest** — after victory, the wardens return stronger every cycle.
 
 Painted key art (keeper vs the Drought King across the cracked chasm),
 a 3×3 card-art sheet with a different dominant colour per panel,
 synthesized WebAudio sound, particle bursts, floating damage numbers,
-screen shake and card-fly animation. Keyboard: 1–9 play a card, Space
-ends the turn. Mouse: click a card.
+screen shake and card-fly animation. Keyboard: 1–9 play a card, Q/E
+step terrace, Space ends the turn. Mouse: click a card.
 
 ## Layout
 

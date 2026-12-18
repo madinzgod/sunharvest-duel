@@ -6,6 +6,7 @@ import { CARDS, RELICS, SUITS, WARDENS } from './cards.js';
 import {
   newRun, startBattle, playCard, endTurn, rewardChoices, relicOffer, claimReward,
   canPlay, previewCard, canMulligan, mulligan, removeFromDeck,
+  canShift, shiftRow, scryBottom,
 } from './engine.js';
 import {
   cardElement, renderBattle, showResonance, hideResonance, setLog, showBanner,
@@ -35,6 +36,8 @@ $('btn-mulligan').addEventListener('click', () => {
 document.addEventListener('keydown', (e) => {
   if (run.phase !== 'battle' || busy) return;
   if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); playerEndTurn(); }
+  if (e.key === 'q' || e.key === 'Q') stepTerrace(-1);
+  if (e.key === 'e' || e.key === 'E') stepTerrace(1);
   const n = Number(e.key);
   if (n >= 1 && n <= 9) {
     const instance = run.battle.hand[n - 1];
@@ -68,10 +71,12 @@ function showTitle(helpOnly = false) {
       <div class="how-box"><h3>🔗 COMBO CHAIN</h3>
         <p>Matching suits chain: +3, then +5, then +7. A full hand of one suit is the biggest swing in the game. ${suitLegend()}</p></div>
       <div class="how-box"><h3>🌾 SEASON WHEEL</h3>
-        <p>The season turns every round — ☀→💧→🌱→☾. Cards in season hit +2 harder. Draft cards and relics between wardens.</p></div>
+        <p>The wheel turns every round — ☀→💧→🌱→☾. Cards in season hit +2 harder. Draft cards and relics between wardens.</p></div>
+      <div class="how-box"><h3>▲ TERRACE ROWS + 🔮 SCRY</h3>
+        <p>Step one row a turn (Q/E): HIGH deals +2 but takes +3, LOW guards +3 and shrugs 2 off. Scry peeks at your deck — bury one card at the bottom.</p></div>
     </div>
     <button class="big-btn" id="btn-start">${helpOnly ? 'BACK TO THE DUEL' : '▶ &nbsp;BEGIN THE HARVEST'}</button>
-    <p class="tagline" style="font-size:15px">Click a card or press 1–9 · Space ends your turn · 3 energy, draw 5</p>`);
+    <p class="tagline" style="font-size:15px">Click a card or press 1–9 · Q/E step terrace · Space ends your turn · 3 energy, draw 5</p>`);
   $('btn-start').addEventListener('click', () => {
     closeOverlay();
     if (helpOnly && run.battle) { run.phase = 'battle'; refresh(); }
@@ -89,9 +94,25 @@ function beginRun() {
   sfx.deal();
 }
 
+// Terrace step (v9): one free row change per turn. Stepping is a
+// decision against the shown intent — up to burst, down to weather.
+function stepTerrace(dir) {
+  if (busy || run.phase !== 'battle' || !canShift(run, dir)) return;
+  const row = shiftRow(run, dir);
+  setLog(`You step to the ${row.name} — ${row.text}.`);
+  sfx.deal();
+  const board = $('terrace-board').getBoundingClientRect();
+  burst(board.left + board.width / 2, board.top + board.height / 2,
+    ['#fbbf24', '#4ade80', '#7dd3fc'], 16, 4);
+  refresh();
+}
+
 function refresh(dealtUids) {
   const hand = renderBattle(run, { dealtUids });
   $('btn-mulligan').classList.toggle('hidden', !canMulligan(run));
+  document.querySelectorAll('.row-shift').forEach((btn) => {
+    btn.addEventListener('click', () => stepTerrace(Number(btn.dataset.dir)));
+  });
   hand.querySelectorAll('.card').forEach((el) => {
     const instance = run.battle.hand.find((c) => c.uid === Number(el.dataset.uid));
     el.addEventListener('click', () => { if (instance) playFromHand(instance, el); });
@@ -116,35 +137,91 @@ function showPreview(instance, el) {
   if (p.block) bits.push(`🛡 +${p.block} Block`);
   if (p.resonance) bits.push(`🔗 CHAIN ×${p.chain + 1} +${p.bonus}`);
   else if (p.season) bits.push('🌾 IN SEASON +2');
+  bits.push(`${p.row.icon} ${p.row.name}`);
+  if (p.scry) bits.push('🔮 Scry: bury 1');
   if (p.floodgate) bits.push('🌊 Floodgate: Block stays');
   preview.textContent = (p.lethal ? '💀 LETHAL — ' : '') + (bits.join(' · ') || p.def.name);
   preview.className = p.lethal ? 'lethal' : '';
-  const foe = $('foe-card').getBoundingClientRect();
-  preview.style.left = `${foe.left + foe.width / 2 - 130}px`;
-  preview.style.top = `${foe.bottom + 10}px`;
+  // Top-right toast: the middle of the table belongs to the terrace
+  // board now, and a preview must never cover the row you stand on.
+  preview.style.left = 'auto';
+  preview.style.right = '24px';
+  preview.style.top = '58px';
 }
 function hidePreview() {
   const preview = document.getElementById('preview');
   if (preview) preview.remove();
 }
 
-// Deck viewer: click the deck pile to inspect every card you own.
-function openDeckView() {
+// Pile viewers (v9 completes the set): deck, discard and draw piles
+// are all inspectable. Discard shows exact contents; draw shows the
+// same counts with the order honestly hidden — counting what is left
+// to draw is a real skill, peeking at the order would not be.
+function openPileView(kind) {
   if (run.phase !== 'battle') return;
+  const b = run.battle;
+  const piles = {
+    deck: { cards: run.deck, title: '🌾 YOUR DECK', note: 'Every card you own this run.' },
+    discard: { cards: b.discardPile, title: '🍂 DISCARD PILE',
+      note: 'Played and spent. Shuffles back in when the draw pile empties.' },
+    draw: { cards: b.drawPile, title: '🎴 DRAW PILE',
+      note: 'Contents shown, order hidden. Scry to look at the top.' },
+  };
+  const pile = piles[kind];
   const counts = {};
-  for (const c of run.deck) counts[c.cardId] = (counts[c.cardId] || 0) + 1;
+  for (const c of pile.cards) counts[c.cardId] = (counts[c.cardId] || 0) + 1;
   overlay(`
-    <div class="overlay-head" style="font-size:40px">🌾 YOUR DECK — ${run.deck.length} CARDS</div>
+    <div class="overlay-head" style="font-size:40px">${pile.title} — ${pile.cards.length} CARDS</div>
+    <p class="overlay-sub">${pile.cards.length ? pile.note : 'Empty — nothing here yet.'}</p>
     <div class="deck-grid" id="deck-grid"></div>
     <button class="big-btn" id="btn-close-deck">BACK TO THE DUEL</button>`);
   const grid = $('deck-grid');
   for (const [cardId, n] of Object.entries(counts)) {
-    const el = cardElement(cardId, { keyHint: `×${n}` });
-    grid.appendChild(el);
+    grid.appendChild(cardElement(cardId, { keyHint: `×${n}` }));
   }
   $('btn-close-deck').addEventListener('click', closeOverlay);
 }
-$('deck-pile').addEventListener('click', openDeckView);
+$('deck-pile').addEventListener('click', () => openPileView('deck'));
+$('discard-pile').addEventListener('click', () => openPileView('discard'));
+$('draw-pile').addEventListener('click', () => openPileView('draw'));
+
+// Scry picker (v9): the top of the draw pile, leftmost drawn first.
+// Click one card to bury it at the very bottom, or keep the order.
+// The choice is the mechanic — bury the Guard before a charge turn,
+// keep the Sunburst on top for the season already turning toward it.
+function showScry(peek) {
+  busy = true;
+  overlay(`
+    <div class="overlay-head" style="font-size:44px">🔮 SCRY — TOP OF YOUR DECK</div>
+    <p class="overlay-sub">Leftmost is drawn first. Click a card to bury it at the bottom, or keep this order.</p>
+    <div class="scry-row" id="scry-row"></div>
+    <button class="big-btn" id="btn-scry-keep">KEEP THIS ORDER</button>`);
+  const row = $('scry-row');
+  peek.forEach((instance, i) => {
+    const wrap = document.createElement('div');
+    const el = cardElement(instance.cardId, { keyHint: i === 0 ? 'next' : `+${i}` });
+    el.style.cursor = 'pointer';
+    el.addEventListener('click', () => {
+      scryBottom(run, instance.uid);
+      setLog(`Scry — ${CARDS[instance.cardId].name} buried at the bottom of the deck.`);
+      closeOverlay();
+      busy = false;
+      refresh();
+    });
+    wrap.appendChild(el);
+    const tag = document.createElement('span');
+    tag.className = 'scry-bury';
+    tag.textContent = '▼ BURY THIS';
+    wrap.appendChild(tag);
+    row.appendChild(wrap);
+  });
+  $('btn-scry-keep').addEventListener('click', () => {
+    setLog('Scry — order kept. You know what is coming.');
+    closeOverlay();
+    busy = false;
+    refresh();
+  });
+}
 
 function playFromHand(instance, el = null) {
   if (busy || run.phase !== 'battle') return;
@@ -159,6 +236,8 @@ function playFromHand(instance, el = null) {
     applyEvents(result);
     busy = false;
     refresh();
+    const scry = result.events.find((ev) => ev.type === 'scry' && ev.peek.length);
+    if (scry && !run.battle.over) showScry(scry.peek);
     const b = run.battle;
     if (!b.over && !b.phase2Announced && b.foeHp <= b.foeMaxHp * 0.5) {
       b.phase2Announced = true;
@@ -219,6 +298,7 @@ function applyEvents({ def, resonance, season, chain, bonus, events }) {
       sfx.heal();
       parts.push(`heal ${ev.amount}`);
     } else if (ev.type === 'draw') parts.push(`draw ${ev.amount}`);
+    else if (ev.type === 'scry') parts.push(`scry ${ev.amount}`);
     else if (ev.type === 'energy') parts.push(`+${ev.amount} energy`);
     else if (ev.type === 'weaken') {
       floatNumber(foe.x - 40, foe.y - 130, `weakened -${ev.amount}`, '#c4b5fd');
@@ -240,7 +320,7 @@ function playerEndTurn() {
     burst(hero.x, hero.y, ['#ef4444', '#f97316'], action.kind === 'heavy' ? 36 : 20, 6);
     addTrauma(action.kind === 'heavy' ? 0.7 : 0.4);
     sfx.hurt();
-    setLog(`${run.battle.warden.name} ${action.kind === 'heavy' ? 'lands a HEAVY blow' : 'strikes'} for ${action.weakened} — you take ${action.dealt}.`);
+    setLog(`${run.battle.warden.name} ${action.kind === 'heavy' ? 'lands a HEAVY blow' : 'strikes'} for ${action.blow} — you take ${action.dealt}.`);
   } else if (action.kind === 'guard') {
     setLog(`${run.battle.warden.name} raises ${action.amount} Block.`);
     sfx.block();
@@ -382,9 +462,12 @@ function stageShot(kind) {
     run.battle.floodgate = true;
     run.battle.suitsThisTurn = { sun: 2 };
     run.battle.chain = 2;
+    run.battle.turn = 5; // wheel has turned a full cycle back to Sun
+    run.battle.row = 0; // standing on the HIGH TERRACE, damage +2
+    run.battle.discardPile.push(...run.battle.drawPile.splice(0, 4));
     run.battle.phase2Announced = true;
     showResonance('sun', 2, 11, true);
-    setLog('Sunburst deals 24 (chain ×3, in season!) · Floodgate open — Block stays');
+    setLog('Sunburst deals 26 (chain ×3, in season, HIGH TERRACE +2!) · Floodgate open');
     refresh();
     const sunCard = run.battle.hand.find((c) => CARDS[c.cardId].suit === 'sun')
       || run.battle.hand[0];

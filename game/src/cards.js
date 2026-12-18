@@ -16,6 +16,27 @@ export const RESONANCE_BONUS = 3;
 export const SEASON_BONUS = 2;
 export const SEASONS = ['sun', 'rain', 'seed', 'scythe'];
 
+// Terrace Rows (v9): board position is a real decision. The Keeper
+// stands on one of three terraces and may shift one row per turn
+// (free, before or after playing cards). HIGH ground hits harder but
+// the warden's blows land harder too; the LOW flooded row guards and
+// heals but blunts nothing you deal; MID is the balanced step
+// between them. Reading the intent and stepping to the right row —
+// high to burst a guard turn, low to weather a heavy — is the
+// positioning game the duel was missing.
+// Sim-tuned: the first cut (high +3, mid +1/+1, low Block +4) took
+// the greedy bot from 62.9% to 94.8% wins — positioning must matter
+// without deciding the run by itself, so mid pays nothing and the
+// high row's extra damage is bought with a real +3 taken.
+export const ROWS = [
+  { name: 'HIGH TERRACE', icon: '▲', dmg: 2, block: 0, heal: 0, incoming: 3,
+    text: 'damage +2 · blows taken +3' },
+  { name: 'MID TERRACE', icon: '◆', dmg: 0, block: 0, heal: 0, incoming: 0,
+    text: 'no bonus, no risk' },
+  { name: 'LOW TERRACE', icon: '▼', dmg: 0, block: 3, heal: 1, incoming: -2,
+    text: 'Block +3 · heal +1 · blows taken −2' },
+];
+
 export const SUITS = {
   sun:    { icon: '☀', label: 'SUN',    css: 'suit-sun' },
   rain:   { icon: '💧', label: 'RAIN',   css: 'suit-rain' },
@@ -38,7 +59,7 @@ export const CARDS = {
   sunburst: { name: 'Sunburst', suit: 'sun', cost: 2, art: 0, rarity: 'starter',
     text: 'Deal <b>13</b> damage.', ops: [['dmg', 13]] },
   rain_blessing: { name: 'Rain Blessing', suit: 'rain', cost: 1, art: 1, rarity: 'starter',
-    text: 'Draw <b>2</b> cards.', ops: [['draw', 2]] },
+    text: 'Draw <b>2</b> cards. <b>Scry 2</b>.', ops: [['draw', 2], ['scry', 2]] },
 
   golden_reap: { name: 'Golden Reap', suit: 'scythe', cost: 2, art: 3, rarity: 'common',
     text: 'Deal <b>9</b> damage. Gain <b>5</b> Block.', ops: [['dmg', 9], ['block', 5]] },
@@ -83,6 +104,20 @@ export const CARDS = {
     text: 'Gain <b>4</b> Block. Heal <b>3</b>.', ops: [['block', 4], ['heal', 3]] },
   crimson_reap: { name: 'Crimson Reap', suit: 'scythe', cost: 2, art: 6, rarity: 'rare',
     text: 'Deal <b>8</b> damage. Heal <b>4</b>.', ops: [['dmg', 8], ['heal', 4]] },
+
+  // v9 scry cards, one per suit: look at the top cards of the draw
+  // pile and bury one at the bottom. Scry turns the next draw from
+  // luck into a plan — bury the Guard before a charge turn, keep the
+  // Sunburst on top for the season you can see coming.
+  terrace_oracle: { name: 'Terrace Oracle', suit: 'rain', cost: 1, art: 5, rarity: 'common',
+    text: '<b>Scry 3</b>. Draw <b>1</b>.', ops: [['scry', 3], ['draw', 1]] },
+  high_sun_spear: { name: 'High Sun Spear', suit: 'sun', cost: 2, art: 7, rarity: 'rare',
+    text: 'Deal <b>10</b> damage. <b>Scry 2</b>.', ops: [['dmg', 10], ['scry', 2]] },
+  lowland_roots: { name: 'Lowland Roots', suit: 'seed', cost: 1, art: 4, rarity: 'common',
+    text: 'Gain <b>5</b> Block. <b>Scry 2</b>.', ops: [['block', 5], ['scry', 2]] },
+  moonlit_reaping: { name: 'Moonlit Reaping', suit: 'scythe', cost: 2, art: 6, rarity: 'rare',
+    text: 'Deal <b>8</b> damage. Heal <b>3</b>. <b>Scry 2</b>.',
+    ops: [['dmg', 8], ['heal', 3], ['scry', 2]] },
 };
 
 // Upgraded (+) versions: every draftable card, damage and Block +3,

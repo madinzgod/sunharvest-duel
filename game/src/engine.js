@@ -2,9 +2,32 @@
 // Zones: drawPile / hand / discardPile / limbo (the card being played).
 // Every card instance has a unique id and lives in exactly one zone.
 import {
-  CARDS, HERO, RELICS, RESONANCE_BONUS, SEASON_BONUS, SEASONS,
+  CARDS, HERO, RELICS, RESONANCE_BONUS, ROWS, SEASON_BONUS, SEASONS,
   STARTER_DECK, WARDENS, REWARD_POOL,
 } from './cards.js';
+
+// Terrace Rows (v9): battle.row is 0 high / 1 mid / 2 low. The row
+// bonus folds into damage, Block and heal numbers exactly like
+// Resonance and Season do, and the incoming modifier folds into the
+// warden's shown intent — position is never a hidden number.
+export function rowOf(battle) { return ROWS[battle.row]; }
+export function rowBonus(battle, op) {
+  const row = ROWS[battle.row];
+  return op === 'dmg' ? row.dmg : op === 'block' ? row.block
+    : op === 'heal' ? row.heal : 0;
+}
+export function canShift(run, dir) {
+  const b = run.battle;
+  return b && !b.over && !b.rowShifted
+    && b.row + dir >= 0 && b.row + dir < ROWS.length;
+}
+export function shiftRow(run, dir) {
+  if (!canShift(run, dir)) return null;
+  const b = run.battle;
+  b.row += dir;
+  b.rowShifted = true;
+  return ROWS[b.row];
+}
 
 // Combo Chain (v7): Resonance no longer pays a flat +3. The second
 // matching suit pays +3, the third +5, the fourth +7 — chaining a
@@ -87,6 +110,7 @@ export function startBattle(run) {
     drawPile: shuffle(run.deck.map((c) => makeInstance(c.cardId)), run.rng),
     hand: [], discardPile: [], limbo: [],
     intentIndex: 0, weaken: 0, suitsThisTurn: {}, chain: 0, floodgate: false,
+    row: 1, rowShifted: false,
     attackedThisTurn: false, phase2Announced: false, mulliganUsed: false,
     foeHandSize: 5, over: false, won: false,
   };
@@ -145,6 +169,18 @@ export function mulligan(run) {
   return drawCards(run, HERO.draw);
 }
 
+// Bury one scried card at the bottom of the draw pile. The card
+// stays in the draw zone, so the zone invariant is untouched; only
+// the order the future deals in changes.
+export function scryBottom(run, uid) {
+  const b = run.battle;
+  const i = b.drawPile.findIndex((c) => c.uid === uid);
+  if (i < 0) return false;
+  const [card] = b.drawPile.splice(i, 1);
+  b.drawPile.unshift(card);
+  return true;
+}
+
 // Deck thinning (v8): at the reward, removing a starter is often
 // stronger than adding a card — every added card dilutes the deck
 // (a specific card is 5/deckSize of a hand), so removal is offered
@@ -185,7 +221,9 @@ export function playCard(run, instance) {
 
   const events = [];
   for (const [op, base] of def.ops) {
-    let amount = (op === 'dmg' || op === 'block') ? base + bonus : base;
+    let amount = (op === 'dmg' || op === 'block')
+      ? base + bonus + rowBonus(b, op)
+      : op === 'heal' ? base + rowBonus(b, op) : base;
     if (op === 'dmg' && run.relics.includes('golden_sickle') && !b.attackedThisTurn) {
       amount += 4;
       events.push({ type: 'relic', amount: 4, resonance });
@@ -215,6 +253,12 @@ export function playCard(run, instance) {
       // Season payoff op: only pays when the card's suit is in season.
       const drawn = season ? drawCards(run, amount) : [];
       events.push({ type: 'draw', amount: drawn.length, drawn, resonance, season });
+    } else if (op === 'scry') {
+      // Scry (v9): peek at the top of the draw pile (the end of the
+      // array — drawCards pops). The renderer offers burying one of
+      // them at the bottom via scryBottom; keeping all is also legal.
+      const peek = b.drawPile.slice(-amount).reverse();
+      events.push({ type: 'scry', amount: peek.length, peek, resonance });
     }
   }
   b.limbo = b.limbo.filter((c) => c !== instance);
@@ -235,20 +279,26 @@ export function endTurn(run) {
   const rooted = inPhase2(b) ? 3 : 0;
   if (rooted) b.foeBlock += rooted;
   const intent = currentIntent(b);
+  // Terrace position cuts both ways: high ground takes +3 on every
+  // blow, the low flooded row shrugs 2 off. Applied before Block,
+  // and the intent label already showed the modified number.
+  const rowIncoming = ROWS[b.row].incoming;
+  const blow = Math.max(0, intent.weakened + rowIncoming);
   let dealt = 0;
   if (intent.kind === 'attack' || intent.kind === 'heavy') {
-    dealt = Math.max(0, intent.weakened - b.heroBlock);
-    b.heroBlock = Math.max(0, b.heroBlock - intent.weakened);
+    dealt = Math.max(0, blow - b.heroBlock);
+    b.heroBlock = Math.max(0, b.heroBlock - blow);
     run.heroHp -= dealt;
   } else if (intent.kind === 'guard') {
     b.foeBlock += intent.amount;
   }
-  const action = { ...intent, dealt, rooted, season: seasonOf(b) };
+  const action = { ...intent, blow, rowIncoming, dealt, rooted, season: seasonOf(b) };
   b.intentIndex++;
   b.weaken = 0;
   if (run.heroHp <= 0) { b.over = true; b.won = false; run.phase = 'defeat'; return action; }
   b.turn++;
   b.energy = HERO.energy;
+  b.rowShifted = false;
   b.attackedThisTurn = false;
   if (run.relics.includes('rain_barrel')) {
     run.heroHp = Math.min(run.heroMaxHp, run.heroHp + 3);
@@ -312,7 +362,8 @@ export function previewCard(run, instance) {
   let damage = 0, block = 0, sickleLeft = run.relics.includes('golden_sickle')
     && !b.attackedThisTurn;
   for (const [op, base] of def.ops) {
-    const amount = (op === 'dmg' || op === 'block') ? base + bonus : base;
+    const amount = (op === 'dmg' || op === 'block')
+      ? base + bonus + rowBonus(b, op) : base;
     if (op === 'dmg') {
       damage += amount + (sickleLeft ? 4 : 0);
       sickleLeft = false;
@@ -322,6 +373,7 @@ export function previewCard(run, instance) {
   const through = Math.max(0, damage - b.foeBlock);
   return {
     def, resonance, season, chain, bonus, damage, block, through,
+    row: ROWS[b.row], scry: def.ops.some(([op]) => op === 'scry'),
     foeAfter: Math.max(0, b.foeHp - through),
     lethal: through >= b.foeHp && damage > 0,
     floodgate: def.suit === 'rain',

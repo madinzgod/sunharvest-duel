@@ -43,6 +43,9 @@
     </div>
   </section>
 
+  <!-- terrace rows: board position, shift one row per turn -->
+  <section id="terrace-board" aria-label="terrace rows"></section>
+
   <!-- middle: resonance chain + log -->
   <section id="mid-zone">
     <div id="resonance" class="hidden">
@@ -66,17 +69,29 @@
         <span id="energy-text">3 / 3 energy</span>
       </div>
       <div id="season-wheel" aria-label="season wheel">
-        <span class="season-label">SEASON</span>
-        <span id="season-now">☀ SUN +2</span>
-        <span id="season-next">next 💧 RAIN</span>
+        <div id="wheel" aria-hidden="true">
+          <div id="wheel-disc">
+            <span class="wheel-suit ws-sun">☀</span>
+            <span class="wheel-suit ws-rain">💧</span>
+            <span class="wheel-suit ws-seed">🌱</span>
+            <span class="wheel-suit ws-scythe">☾</span>
+          </div>
+          <div id="wheel-needle"></div>
+          <div id="wheel-hub">🌾</div>
+        </div>
+        <div id="wheel-text">
+          <span class="season-label">SEASON WHEEL</span>
+          <span id="season-now">☀ SUN +2</span>
+          <span id="season-next">next 💧 RAIN</span>
+        </div>
       </div>
       <div id="chain-meter" class="hidden">🔗 COMBO CHAIN ×2 — next match +5</div>
       <div id="relic-bar" class="hidden"></div>
       <div id="floodgate-badge" class="hidden">🌊 FLOODGATE OPEN — Block stays next turn</div>
       <div id="piles">
-        <div class="pile" id="draw-pile"><b id="draw-count">5</b><small>draw</small></div>
-        <div class="pile" id="discard-pile"><b id="discard-count">0</b><small>discard</small></div>
-        <div class="pile" id="deck-pile"><b id="deck-count">10</b><small>deck</small></div>
+        <div class="pile" id="draw-pile" title="inspect draw pile (order hidden)"><b id="draw-count">5</b><small>draw 👁</small></div>
+        <div class="pile" id="discard-pile" title="inspect discard pile"><b id="discard-count">0</b><small>discard 👁</small></div>
+        <div class="pile" id="deck-pile" title="inspect your deck"><b id="deck-count">10</b><small>deck 👁</small></div>
       </div>
     </div>
     <div id="hand" aria-label="your hand"></div>

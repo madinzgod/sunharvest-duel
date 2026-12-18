@@ -1,9 +1,10 @@
 // DOM rendering for SUNHARVEST DUEL: card elements, life bars, intent,
 // resonance banner and the run map. Pure presentation — all rules live
 // in engine.js, all data in cards.js.
-import { CARDS, RELICS, SUITS, WARDENS } from './cards.js';
+import { CARDS, RELICS, ROWS, SUITS, WARDENS } from './cards.js';
 import {
-  currentIntent, seasonOf, nextSeason, inSeason, inPhase2, resonanceBonus,
+  canShift, currentIntent, seasonOf, nextSeason, inSeason, inPhase2,
+  resonanceBonus,
 } from './engine.js';
 
 const $ = (id) => document.getElementById(id);
@@ -75,8 +76,14 @@ export function renderBattle(run, { dealtUids = new Set() } = {}) {
   const intentEl = $('intent');
   intentEl.className = intent.kind === 'guard' ? 'guard' : intent.kind === 'charge' ? 'charge' : '';
   intentEl.id = 'intent';
-  $('intent-text').textContent = INTENT_LABEL[intent.kind](intent.weakened)
+  // The shown blow already includes your terrace row: high ground
+  // takes +3, the low row shrugs 2 off — labelled so it never hides.
+  const rowIn = ROWS[b.row].incoming;
+  const shownBlow = Math.max(0, intent.weakened + rowIn);
+  $('intent-text').textContent = INTENT_LABEL[intent.kind](shownBlow)
     + (intent.enraged ? ' 🔥 ENRAGED' : '')
+    + (rowIn && (intent.kind === 'attack' || intent.kind === 'heavy')
+      ? ` (${rowIn > 0 ? '+' : '−'}${Math.abs(rowIn)} ${ROWS[b.row].name.toLowerCase()})` : '')
     + (b.weaken && intent.weakened !== intent.amount ? ` (weakened from ${intent.amount})` : '');
   $('intent-icon').textContent = '';
   const phase2 = inPhase2(b);
@@ -87,11 +94,15 @@ export function renderBattle(run, { dealtUids = new Set() } = {}) {
   }
   $('foe-card').classList.toggle('phase2', phase2);
 
-  // Season wheel + combo chain meter in the hero panel.
+  // Season wheel + combo chain meter in the hero panel. The disc
+  // physically turns one quadrant per round (CSS transition), so the
+  // season arriving is something you watch, not just read.
   const now = SUITS[seasonOf(b)], nxt = SUITS[nextSeason(b)];
   $('season-now').textContent = `${now.icon} ${now.label} +2`;
   $('season-now').className = `season-now ${now.css}`;
   $('season-next').textContent = `next ${nxt.icon} ${nxt.label}`;
+  $('wheel-disc').style.transform = `rotate(${-(b.turn - 1) * 90}deg)`;
+  renderTerraces(run);
   const chainEl = $('chain-meter');
   chainEl.classList.toggle('hidden', b.chain < 1);
   if (b.chain >= 1) {
@@ -136,6 +147,28 @@ export function renderBattle(run, { dealtUids = new Set() } = {}) {
     hand.appendChild(el);
   });
   return hand;
+}
+
+// Terrace Rows board (v9): three flooded steps between the warden
+// and your hand. Your Keeper token stands on the active row; the
+// ▲▼ step buttons move one row per turn, free. Each row prints its
+// trade in plain numbers so the step is a read, not a guess.
+export function renderTerraces(run) {
+  const b = run.battle;
+  const board = $('terrace-board');
+  board.innerHTML = ROWS.map((row, i) => `
+    <div class="terrace-row row-${i}${i === b.row ? ' active' : ''}">
+      <span class="row-name">${row.icon} ${row.name}</span>
+      <span class="row-text">${row.text}</span>
+      ${i === b.row ? '<span class="keeper-token" title="you are here">🧑‍🌾 KEEPER</span>' : ''}
+    </div>`).join('')
+    + `<div class="row-steps">
+        <button class="row-shift" data-dir="-1" ${canShift(run, -1) ? '' : 'disabled'}
+          title="step up one terrace (Q)">▲ STEP UP</button>
+        <span class="row-steps-note">${b.rowShifted ? 'stepped this turn' : 'one free step / turn · Q/E'}</span>
+        <button class="row-shift" data-dir="1" ${canShift(run, 1) ? '' : 'disabled'}
+          title="step down one terrace (E)">▼ STEP DOWN</button>
+      </div>`;
 }
 
 function toggleBlock(el, amount) {
