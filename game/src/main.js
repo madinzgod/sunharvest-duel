@@ -315,7 +315,8 @@ function stageShot(kind) {
   startBattle(run);
   if (kind === 'battle') {
     run.heroHp = 47;
-    run.battle.foeHp = 52;
+    run.battle.foeHp = 26;
+    run.relics = ['sun_dial', 'rain_barrel'];
     run.battle.heroBlock = 8;
     run.battle.floodgate = true;
     run.battle.suitsThisTurn = { sun: 1 };

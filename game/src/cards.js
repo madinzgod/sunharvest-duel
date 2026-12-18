@@ -61,13 +61,28 @@ export const CARDS = {
     text: 'Gain <b>6</b> Block. Gain <b>1</b> energy.', ops: [['block', 6], ['energy', 1]] },
 };
 
+// Upgraded (+) versions: every draftable card, damage and Block +3,
+// offered from the second warden on. Generated from the base data so
+// the two can never drift apart.
+for (const [id, def] of Object.entries(CARDS)) {
+  if (def.rarity === 'starter') continue;
+  CARDS[`${id}+`] = {
+    ...def,
+    name: `${def.name}+`,
+    rarity: `${def.rarity}+`,
+    ops: def.ops.map(([op, n]) => [op, op === 'dmg' || op === 'block' ? n + 3 : n]),
+    text: `${def.text} <i>Upgraded: damage &amp; Block +3.</i>`,
+  };
+}
+
 export const STARTER_DECK = [
   'scythe_slash', 'scythe_slash', 'scythe_slash', 'scythe_slash',
   'terrace_guard', 'terrace_guard', 'terrace_guard', 'terrace_guard',
   'sunburst', 'rain_blessing',
 ];
 
-export const REWARD_POOL = Object.keys(CARDS).filter((id) => CARDS[id].rarity !== 'starter');
+export const REWARD_POOL = Object.keys(CARDS)
+  .filter((id) => CARDS[id].rarity !== 'starter' && !id.endsWith('+'));
 
 // The three wardens of the run. Intent cycles are fixed and readable:
 // the player always sees the next move and can counter it (block the

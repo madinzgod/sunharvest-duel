@@ -56,11 +56,19 @@ export function startBattle(run) {
   return battle;
 }
 
+export function isEnraged(battle) {
+  return battle.foeHp > 0 && battle.foeHp <= battle.foeMaxHp * 0.3;
+}
+
 export function currentIntent(battle) {
-  const [kind, amount] = battle.warden.cycle[battle.intentIndex % battle.warden.cycle.length];
+  const [kind, base] = battle.warden.cycle[battle.intentIndex % battle.warden.cycle.length];
+  // Enrage: below 30% HP the warden's blows land 3 harder — shown in
+  // the intent, so the player can plan the finishing turn around it.
+  const amount = (kind === 'attack' || kind === 'heavy') && isEnraged(battle)
+    ? base + 3 : base;
   const weakened = kind === 'attack' || kind === 'heavy'
     ? Math.max(0, amount - battle.weaken) : amount;
-  return { kind, amount, weakened };
+  return { kind, amount, weakened, enraged: isEnraged(battle) };
 }
 
 export function drawCards(run, n) {
@@ -175,7 +183,9 @@ export function endTurn(run) {
 }
 
 export function rewardChoices(run) {
-  const pool = shuffle([...REWARD_POOL], run.rng);
+  // From the second warden on, the draft offers upgraded (+) cards.
+  const base = run.act >= 1 ? REWARD_POOL.map((id) => `${id}+`) : REWARD_POOL;
+  const pool = shuffle([...base], run.rng);
   const picks = [];
   const suitsSeen = new Set();
   for (const id of pool) {

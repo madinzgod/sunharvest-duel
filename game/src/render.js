@@ -66,6 +66,7 @@ export function renderBattle(run, { dealtUids = new Set() } = {}) {
   intentEl.className = intent.kind === 'guard' ? 'guard' : intent.kind === 'charge' ? 'charge' : '';
   intentEl.id = 'intent';
   $('intent-text').textContent = INTENT_LABEL[intent.kind](intent.weakened)
+    + (intent.enraged ? ' 🔥 ENRAGED' : '')
     + (b.weaken && intent.weakened !== intent.amount ? ` (weakened from ${intent.amount})` : '');
   $('intent-icon').textContent = '';
 
