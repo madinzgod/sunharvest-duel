@@ -1,0 +1,289 @@
+// SUNHARVEST DUEL — boot, screens and input.
+// A run is three wardens. Deck 10, draw 5, 3 energy a turn; the foe's
+// intent is always shown, and matching suits in one turn resonates (+3).
+// Mouse: click a card to play it. Keyboard: 1-9 play, Space ends turn.
+import { CARDS, SUITS, WARDENS } from './cards.js';
+import {
+  newRun, startBattle, playCard, endTurn, rewardChoices, claimReward, canPlay,
+} from './engine.js';
+import {
+  cardElement, renderBattle, showResonance, hideResonance, setLog, showBanner,
+} from './render.js';
+import { initFx, burst, addTrauma, floatNumber, centerOf, sfx, setSound, soundEnabled } from './fx.js';
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const seed = Number(params.get('seed')) || Math.floor(Math.random() * 1e9);
+let run = newRun(seed);
+let busy = false;
+
+initFx();
+$('btn-sound').addEventListener('click', () => {
+  setSound(!soundEnabled());
+  $('btn-sound').textContent = soundEnabled() ? 'SOUND ON' : 'SOUND OFF';
+});
+$('btn-help').addEventListener('click', () => showTitle(true));
+$('btn-end-turn').addEventListener('click', () => playerEndTurn());
+document.addEventListener('keydown', (e) => {
+  if (run.phase !== 'battle' || busy) return;
+  if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); playerEndTurn(); }
+  const n = Number(e.key);
+  if (n >= 1 && n <= 9) {
+    const instance = run.battle.hand[n - 1];
+    if (instance) playFromHand(instance);
+  }
+});
+
+function overlay(html) {
+  $('overlay-card').innerHTML = html;
+  $('overlay').classList.remove('hidden');
+}
+function closeOverlay() { $('overlay').classList.add('hidden'); }
+
+function suitLegend() {
+  return Object.values(SUITS).map((s) => `${s.icon} ${s.label}`).join(' &nbsp;·&nbsp; ');
+}
+
+function showTitle(helpOnly = false) {
+  run.phase = 'title';
+  overlay(`
+    <div class="game-title">SUNHARVEST<br><span class="duel">DUEL</span></div>
+    <p class="tagline">The Drought King has cracked the terraces. Win them back, one hand at a time.</p>
+    <div class="how-row">
+      <div class="how-box"><h3>⚔ READ THE INTENT</h3>
+        <p>Every warden shows its next move. Block the heavy blow, race the guard, weaken the charge.</p></div>
+      <div class="how-box"><h3>☀ SUIT RESONANCE</h3>
+        <p>Play two cards of one suit in a turn and the second hits +3 harder. ${suitLegend()}</p></div>
+      <div class="how-box"><h3>🌾 GROW YOUR DECK</h3>
+        <p>Beat a warden, draft 1 of 3 new cards, heal 10. Three wardens stand between you and the rain.</p></div>
+    </div>
+    <button class="big-btn" id="btn-start">${helpOnly ? 'BACK TO THE DUEL' : '▶ &nbsp;BEGIN THE HARVEST'}</button>
+    <p class="tagline" style="font-size:15px">Click a card or press 1–9 · Space ends your turn · 3 energy, draw 5</p>`);
+  $('btn-start').addEventListener('click', () => {
+    closeOverlay();
+    if (helpOnly && run.battle) { run.phase = 'battle'; refresh(); }
+    else beginRun();
+  });
+}
+
+function beginRun() {
+  run = newRun(seed);
+  startBattle(run);
+  hideResonance();
+  setLog(`${WARDENS[0].name} rises from the dry rows…`);
+  showBanner('WARDEN I');
+  refresh(new Set(run.battle.hand.map((c) => c.uid)));
+  sfx.deal();
+}
+
+function refresh(dealtUids) {
+  const hand = renderBattle(run, { dealtUids });
+  hand.querySelectorAll('.card').forEach((el) => {
+    el.addEventListener('click', () => {
+      const instance = run.battle.hand.find((c) => c.uid === Number(el.dataset.uid));
+      if (instance) playFromHand(instance, el);
+    });
+  });
+}
+
+function playFromHand(instance, el = null) {
+  if (busy || run.phase !== 'battle') return;
+  if (!canPlay(run, instance)) {
+    setLog(`Not enough energy for ${CARDS[instance.cardId].name}.`);
+    return;
+  }
+  busy = true;
+  const source = el || document.querySelector(`[data-uid="${instance.uid}"]`);
+  flyCard(source, () => {
+    const result = playCard(run, instance);
+    applyEvents(result);
+    busy = false;
+    refresh();
+    if (run.battle.over && run.battle.won) onWardenDown();
+  });
+}
+
+function flyCard(el, done) {
+  if (!el) { done(); return; }
+  const r = el.getBoundingClientRect();
+  const clone = el.cloneNode(true);
+  clone.classList.add('fly');
+  clone.style.left = `${r.left}px`;
+  clone.style.top = `${r.top}px`;
+  clone.style.width = `${r.width}px`;
+  clone.style.height = `${r.height}px`;
+  document.body.appendChild(clone);
+  el.style.visibility = 'hidden';
+  sfx.play();
+  requestAnimationFrame(() => {
+    clone.style.transform =
+      `translate(${innerWidth / 2 - r.left - r.width / 2}px, ${innerHeight * 0.34 - r.top}px) scale(1.18) rotate(-4deg)`;
+    clone.style.opacity = '0';
+  });
+  setTimeout(() => { clone.remove(); done(); }, 430);
+}
+
+function applyEvents({ def, resonance, events }) {
+  const foe = centerOf($('foe-card'));
+  const hero = centerOf($('hero-panel'));
+  if (resonance) {
+    showResonance(def.suit, run.battle.chain);
+    sfx.resonance();
+    burst(innerWidth / 2, innerHeight * 0.42, ['#fbbf24', '#fff7cc', '#f59e0b'], 30, 6);
+  }
+  const parts = [];
+  for (const ev of events) {
+    if (ev.type === 'dmg') {
+      floatNumber(foe.x - 30, foe.y - 90, `-${ev.through}`, ev.through ? '#fecaca' : '#cbd5e1');
+      burst(foe.x, foe.y, ['#f97316', '#ef4444', '#fbbf24'], ev.amount >= 13 ? 34 : 18, 6);
+      addTrauma(ev.amount >= 13 ? 0.55 : 0.3);
+      $('foe-card').classList.remove('flash-hit');
+      void $('foe-card').offsetWidth;
+      $('foe-card').classList.add('flash-hit');
+      sfx.hit(ev.amount >= 13);
+      parts.push(`${def.name} deals ${ev.amount}${resonance ? ' (resonance!)' : ''}`);
+    } else if (ev.type === 'block') {
+      floatNumber(hero.x, hero.y - 70, `🛡 +${ev.amount}`, '#93c5fd');
+      burst(hero.x, hero.y, ['#60a5fa', '#bfdbfe'], 14, 4);
+      sfx.block();
+      parts.push(`+${ev.amount} Block`);
+    } else if (ev.type === 'heal') {
+      floatNumber(hero.x, hero.y - 70, `+${ev.amount} HP`, '#86efac');
+      sfx.heal();
+      parts.push(`heal ${ev.amount}`);
+    } else if (ev.type === 'draw') parts.push(`draw ${ev.amount}`);
+    else if (ev.type === 'energy') parts.push(`+${ev.amount} energy`);
+    else if (ev.type === 'weaken') {
+      floatNumber(foe.x - 40, foe.y - 130, `weakened -${ev.amount}`, '#c4b5fd');
+      parts.push(`foe weakened by ${ev.amount}`);
+    }
+  }
+  setLog(parts.join(' · '));
+}
+
+function playerEndTurn() {
+  if (busy || run.phase !== 'battle' || run.battle.over) return;
+  busy = true;
+  $('btn-end-turn').disabled = true;
+  hideResonance();
+  const action = endTurn(run);
+  const hero = centerOf($('hero-panel'));
+  if (action.dealt > 0) {
+    floatNumber(hero.x - 20, hero.y - 90, `-${action.dealt}`, '#fecaca');
+    burst(hero.x, hero.y, ['#ef4444', '#f97316'], action.kind === 'heavy' ? 36 : 20, 6);
+    addTrauma(action.kind === 'heavy' ? 0.7 : 0.4);
+    sfx.hurt();
+    setLog(`${run.battle.warden.name} ${action.kind === 'heavy' ? 'lands a HEAVY blow' : 'strikes'} for ${action.weakened} — you take ${action.dealt}.`);
+  } else if (action.kind === 'guard') {
+    setLog(`${run.battle.warden.name} raises ${action.amount} Block.`);
+    sfx.block();
+  } else if (action.kind === 'charge') {
+    setLog(`${run.battle.warden.name} is charging… the next blow will be heavy.`);
+  } else {
+    setLog(`Your Block holds. No damage taken.`);
+    sfx.block();
+  }
+  setTimeout(() => {
+    busy = false;
+    $('btn-end-turn').disabled = false;
+    if (run.phase === 'defeat') return showDefeat();
+    refresh(new Set(run.battle.hand.map((c) => c.uid)));
+    sfx.deal();
+  }, 650);
+}
+
+function onWardenDown() {
+  const last = run.act >= WARDENS.length - 1;
+  showBanner(last ? 'THE RAIN RETURNS!' : 'WARDEN FELLED!');
+  burst(innerWidth / 2, innerHeight * 0.3,
+    ['#fbbf24', '#4ade80', '#38bdf8', '#f472b6'], 70, 8);
+  sfx.victory();
+  setTimeout(() => (last ? showVictory() : showReward()), 1500);
+}
+
+function showReward() {
+  run.phase = 'reward';
+  run.rewardChoices = rewardChoices(run);
+  overlay(`
+    <div class="overlay-head">🌾 ${WARDENS[run.act].name} is felled!</div>
+    <p class="overlay-sub">The terraces breathe again. Draft one card for the road ahead — and heal 10 HP.</p>
+    <div class="reward-row" id="reward-row"></div>
+    <button class="skip-link" id="btn-skip">Skip the draft (heal 10 only)</button>`);
+  const row = $('reward-row');
+  run.rewardChoices.forEach((cardId) => {
+    const el = cardElement(cardId);
+    el.addEventListener('click', () => { closeOverlay(); nextWarden(cardId); });
+    row.appendChild(el);
+  });
+  $('btn-skip').addEventListener('click', () => { closeOverlay(); nextWarden(null); });
+}
+
+function nextWarden(cardId) {
+  claimReward(run, cardId);
+  hideResonance();
+  showBanner(`WARDEN ${['I', 'II', 'III'][run.act]}`);
+  setLog(`${WARDENS[run.act].name} awaits — intent shown above.`);
+  refresh(new Set(run.battle.hand.map((c) => c.uid)));
+  sfx.deal();
+}
+
+function showVictory() {
+  run.phase = 'victory';
+  overlay(`
+    <div class="overlay-head">☀ VICTORY — THE RAIN RETURNS</div>
+    <p class="overlay-sub">All three wardens are felled. Water mirrors the sky on every terrace,
+    and the harvest festival begins at dawn.<br>
+    You finished with ${Math.max(0, run.heroHp)} HP and a deck of ${run.deck.length} cards.</p>
+    <div class="how-row">
+      <div class="how-box"><h3>🏆 RUN COMPLETE</h3><p>Scarecrow, Sun-Eater and Drought King — beaten in one run.</p></div>
+      <div class="how-box"><h3>☀ BEST TRICK</h3><p>Suit Resonance: two matching suits in a turn, +3 on the second.</p></div>
+    </div>
+    <button class="big-btn" id="btn-again">↻ &nbsp;PLAY AGAIN</button>`);
+  $('btn-again').addEventListener('click', () => { closeOverlay(); beginRun(); });
+}
+
+function showDefeat() {
+  overlay(`
+    <div class="overlay-head">☾ DEFEAT — THE FIELDS CRACK</div>
+    <p class="overlay-sub">${WARDENS[run.act].name} keeps the terraces dry… this time.<br>
+    Tip: save Block for the HEAVY intent, and chain one suit for Resonance.</p>
+    <button class="big-btn" id="btn-retry">↻ &nbsp;TRY THE HARVEST AGAIN</button>`);
+  sfx.defeat();
+  $('btn-retry').addEventListener('click', () => { closeOverlay(); beginRun(); });
+}
+
+// ---- screenshot staging: ?shot=title|battle|reward|victory&seed=N ----
+// Real renders of the game's own code in a deterministic mid-game state.
+function stageShot(kind) {
+  if (kind === 'title') { startBattle(run); refresh(); showTitle(); return; }
+  run.act = kind === 'battle' ? 2 : 0;
+  startBattle(run);
+  if (kind === 'battle') {
+    run.heroHp = 47;
+    run.battle.foeHp = 52;
+    run.battle.heroBlock = 5;
+    run.battle.suitsThisTurn = { sun: 1 };
+    run.battle.chain = 1;
+    showResonance('sun', 1);
+    setLog('Sunburst deals 16 (resonance!) · foe weakened by 4');
+    refresh();
+    const foe = centerOf($('foe-card'));
+    floatNumber(foe.x - 30, foe.y - 90, '-16', '#fecaca');
+    burst(foe.x, foe.y, ['#f97316', '#fbbf24', '#fff7cc'], 26, 6);
+  } else if (kind === 'reward') {
+    run.battle.foeHp = 0;
+    refresh();
+    showReward();
+  } else if (kind === 'victory') {
+    run.heroHp = 38;
+    run.act = 2;
+    startBattle(run);
+    run.battle.foeHp = 0;
+    refresh();
+    showVictory();
+  }
+}
+
+const shot = params.get('shot');
+if (shot) stageShot(shot);
+else { startBattle(run); refresh(); showTitle(); }

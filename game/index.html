@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SUNHARVEST DUEL — a terraced-fields card battler</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="stage">
+  <div id="backdrop"></div>
+  <div id="vignette"></div>
+  <canvas id="fx"></canvas>
+
+  <!-- top bar: run progress + life totals -->
+  <header id="topbar">
+    <div id="brand">SUNHARVEST <span>DUEL</span></div>
+    <div id="run-map" aria-label="run progress"></div>
+    <div id="top-actions">
+      <button id="btn-sound" class="chip-btn" title="toggle sound">SOUND ON</button>
+      <button id="btn-help" class="chip-btn" title="how to play">HOW TO PLAY</button>
+    </div>
+  </header>
+
+  <!-- opponent side -->
+  <section id="foe-zone">
+    <div id="foe-hand" aria-label="opponent hand"></div>
+    <div id="foe-card">
+      <img id="foe-portrait" src="assets/warden.jpg" alt="The Drought Warden">
+      <div id="foe-info">
+        <div id="foe-name">The Drought Warden</div>
+        <div id="foe-title">keeper of the cracked fields</div>
+        <div class="hp-row">
+          <div class="hp-bar foe"><div id="foe-hp-fill"></div><span id="foe-hp-text">78 / 78</span></div>
+          <div id="foe-block" class="block-badge hidden">🛡 0</div>
+        </div>
+        <div id="intent">
+          <span id="intent-icon">⚔</span>
+          <span id="intent-text">INTENT: strikes for 9</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- middle: resonance chain + log -->
+  <section id="mid-zone">
+    <div id="resonance" class="hidden">
+      <span id="resonance-suit">☀</span>
+      <span id="resonance-text">SUN RESONANCE ×2 — effects +3</span>
+    </div>
+    <div id="battle-log"></div>
+    <div id="banner" class="hidden"></div>
+  </section>
+
+  <!-- player side -->
+  <section id="hero-zone">
+    <div id="hero-panel">
+      <div id="hero-name">You — Keeper of the Terraces</div>
+      <div class="hp-row">
+        <div class="hp-bar hero"><div id="hero-hp-fill"></div><span id="hero-hp-text">60 / 60</span></div>
+        <div id="hero-block" class="block-badge hidden">🛡 0</div>
+      </div>
+      <div id="energy-row">
+        <div id="energy-orbs"></div>
+        <span id="energy-text">3 / 3 energy</span>
+      </div>
+      <div id="piles">
+        <div class="pile" id="draw-pile"><b id="draw-count">5</b><small>draw</small></div>
+        <div class="pile" id="discard-pile"><b id="discard-count">0</b><small>discard</small></div>
+        <div class="pile" id="deck-pile"><b id="deck-count">10</b><small>deck</small></div>
+      </div>
+    </div>
+    <div id="hand" aria-label="your hand"></div>
+    <button id="btn-end-turn">END TURN<span>space</span></button>
+  </section>
+
+  <!-- overlays -->
+  <div id="overlay" class="hidden">
+    <div id="overlay-card"></div>
+  </div>
+  <div id="tooltip" class="hidden"></div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
