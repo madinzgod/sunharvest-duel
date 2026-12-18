@@ -1,7 +1,7 @@
 // DOM rendering for SUNHARVEST DUEL: card elements, life bars, intent,
 // resonance banner and the run map. Pure presentation — all rules live
 // in engine.js, all data in cards.js.
-import { CARDS, SUITS, WARDENS } from './cards.js';
+import { CARDS, RELICS, SUITS, WARDENS } from './cards.js';
 import { currentIntent } from './engine.js';
 
 const $ = (id) => document.getElementById(id);
@@ -75,6 +75,10 @@ export function renderBattle(run, { dealtUids = new Set() } = {}) {
   }).join('');
 
   $('floodgate-badge').classList.toggle('hidden', !b.floodgate);
+  const relicBar = $('relic-bar');
+  relicBar.classList.toggle('hidden', run.relics.length === 0);
+  relicBar.innerHTML = run.relics.map((id) =>
+    `<span class="relic-chip" title="${RELICS[id].text.replace(/<[^>]+>/g, '')}">${RELICS[id].icon} ${RELICS[id].name}</span>`).join('');
   $('energy-orbs').innerHTML = Array.from({ length: Math.max(3, b.energy) }, (_, i) =>
     `<div class="orb${i < b.energy ? '' : ' spent'}"></div>`).join('');
   $('energy-text').textContent = `${b.energy} energy · turn ${b.turn}`;

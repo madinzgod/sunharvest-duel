@@ -2,9 +2,10 @@
 // A run is three wardens. Deck 10, draw 5, 3 energy a turn; the foe's
 // intent is always shown, and matching suits in one turn resonates (+3).
 // Mouse: click a card to play it. Keyboard: 1-9 play, Space ends turn.
-import { CARDS, SUITS, WARDENS } from './cards.js';
+import { CARDS, RELICS, SUITS, WARDENS } from './cards.js';
 import {
-  newRun, startBattle, playCard, endTurn, rewardChoices, claimReward, canPlay, previewCard,
+  newRun, startBattle, playCard, endTurn, rewardChoices, relicOffer, claimReward,
+  canPlay, previewCard,
 } from './engine.js';
 import {
   cardElement, renderBattle, showResonance, hideResonance, setLog, showBanner,
@@ -249,22 +250,31 @@ function onWardenDown() {
 function showReward() {
   run.phase = 'reward';
   run.rewardChoices = rewardChoices(run);
+  run.relicOffer = relicOffer(run);
+  const relic = run.relicOffer ? RELICS[run.relicOffer] : null;
   overlay(`
     <div class="overlay-head">🌾 ${WARDENS[run.act].name} is felled!</div>
-    <p class="overlay-sub">The terraces breathe again. Draft one card for the road ahead — and heal 10 HP.</p>
+    <p class="overlay-sub">The terraces breathe again. Draft one card — or take the relic — and heal 10 HP.</p>
     <div class="reward-row" id="reward-row"></div>
-    <button class="skip-link" id="btn-skip">Skip the draft (heal 10 only)</button>`);
+    ${relic ? `<button class="relic-btn" id="btn-relic">${relic.icon} TAKE THE RELIC: ${relic.name} — ${relic.text}</button>` : ''}
+    <br><button class="skip-link" id="btn-skip">Skip the draft (heal 10 only)</button>`);
   const row = $('reward-row');
   run.rewardChoices.forEach((cardId) => {
     const el = cardElement(cardId);
     el.addEventListener('click', () => { closeOverlay(); nextWarden(cardId); });
     row.appendChild(el);
   });
+  if (relic) {
+    $('btn-relic').addEventListener('click', () => {
+      closeOverlay();
+      nextWarden(null, run.relicOffer);
+    });
+  }
   $('btn-skip').addEventListener('click', () => { closeOverlay(); nextWarden(null); });
 }
 
-function nextWarden(cardId) {
-  claimReward(run, cardId);
+function nextWarden(cardId, relicId = null) {
+  claimReward(run, cardId, relicId);
   hideResonance();
   showBanner(`WARDEN ${['I', 'II', 'III'][run.act]}`);
   setLog(`${WARDENS[run.act].name} awaits — intent shown above.`);

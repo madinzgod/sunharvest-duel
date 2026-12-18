@@ -1,7 +1,11 @@
 // SUNHARVEST DUEL rules engine: pure state, no DOM, seeded RNG.
 // Zones: drawPile / hand / discardPile / limbo (the card being played).
 // Every card instance has a unique id and lives in exactly one zone.
-import { CARDS, HERO, RESONANCE_BONUS, STARTER_DECK, WARDENS, REWARD_POOL } from './cards.js';
+import { CARDS, HERO, RELICS, RESONANCE_BONUS, STARTER_DECK, WARDENS, REWARD_POOL } from './cards.js';
+
+export function resonanceBonus(run) {
+  return run.relics.includes('sun_dial') ? RESONANCE_BONUS + 2 : RESONANCE_BONUS;
+}
 
 export function makeRng(seed) {
   let s = (seed >>> 0) || 1;
@@ -31,7 +35,7 @@ export function newRun(seed) {
     heroHp: HERO.hp, heroMaxHp: HERO.hp,
     deck: STARTER_DECK.map(makeInstance),
     act: 0, phase: 'title', // title | battle | reward | victory | defeat
-    battle: null, rewardChoices: [], log: [],
+    battle: null, rewardChoices: [], relicOffer: null, relics: [], log: [],
   };
 }
 
@@ -43,6 +47,7 @@ export function startBattle(run) {
     drawPile: shuffle(run.deck.map((c) => makeInstance(c.cardId)), run.rng),
     hand: [], discardPile: [], limbo: [],
     intentIndex: 0, weaken: 0, suitsThisTurn: {}, chain: 0, floodgate: false,
+    attackedThisTurn: false,
     foeHandSize: 5, over: false, won: false,
   };
   run.battle = battle;
@@ -100,8 +105,13 @@ export function playCard(run, instance) {
 
   const events = [];
   for (const [op, base] of def.ops) {
-    const amount = resonance && (op === 'dmg' || op === 'block')
-      ? base + RESONANCE_BONUS : base;
+    let amount = resonance && (op === 'dmg' || op === 'block')
+      ? base + resonanceBonus(run) : base;
+    if (op === 'dmg' && run.relics.includes('golden_sickle') && !b.attackedThisTurn) {
+      amount += 4;
+      events.push({ type: 'relic', amount: 4, resonance });
+    }
+    if (op === 'dmg') b.attackedThisTurn = true;
     if (op === 'dmg') {
       const through = Math.max(0, amount - b.foeBlock);
       b.foeBlock = Math.max(0, b.foeBlock - amount);
@@ -152,6 +162,10 @@ export function endTurn(run) {
   if (run.heroHp <= 0) { b.over = true; b.won = false; run.phase = 'defeat'; return action; }
   b.turn++;
   b.energy = HERO.energy;
+  b.attackedThisTurn = false;
+  if (run.relics.includes('rain_barrel')) {
+    run.heroHp = Math.min(run.heroMaxHp, run.heroHp + 3);
+  }
   if (!b.floodgate) b.heroBlock = 0;
   b.floodgate = false;
   b.suitsThisTurn = {};
@@ -174,8 +188,21 @@ export function rewardChoices(run) {
   return picks;
 }
 
-export function claimReward(run, cardId) {
+export function relicOffer(run) {
+  const pool = Object.keys(RELICS).filter((id) => !run.relics.includes(id));
+  if (!pool.length) return null;
+  return pool[Math.floor(run.rng() * pool.length)];
+}
+
+export function claimReward(run, cardId, relicId = null) {
   if (cardId) run.deck.push(makeInstance(cardId));
+  if (relicId && !run.relics.includes(relicId)) {
+    run.relics.push(relicId);
+    if (relicId === 'terrace_heart') {
+      run.heroMaxHp += 12;
+      run.heroHp += 12;
+    }
+  }
   run.heroHp = Math.min(run.heroMaxHp, run.heroHp + 10);
   run.act++;
   if (run.act >= WARDENS.length) { run.phase = 'victory'; return; }
@@ -188,11 +215,15 @@ export function previewCard(run, instance) {
   const b = run.battle;
   const def = CARDS[instance.cardId];
   const resonance = (b.suitsThisTurn[def.suit] || 0) >= 1;
-  let damage = 0, block = 0;
+  let damage = 0, block = 0, sickleLeft = run.relics.includes('golden_sickle')
+    && !b.attackedThisTurn;
   for (const [op, base] of def.ops) {
     const amount = resonance && (op === 'dmg' || op === 'block')
-      ? base + RESONANCE_BONUS : base;
-    if (op === 'dmg') damage += amount;
+      ? base + resonanceBonus(run) : base;
+    if (op === 'dmg') {
+      damage += amount + (sickleLeft ? 4 : 0);
+      sickleLeft = false;
+    }
     if (op === 'block') block += amount;
   }
   const through = Math.max(0, damage - b.foeBlock);

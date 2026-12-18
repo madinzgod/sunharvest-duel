@@ -1,8 +1,8 @@
 # SUNHARVEST DUEL
 
-![make.fun bounty](https://make.fun/badge/best-card-game-20261218-0000.svg)
-![rank](https://make.fun/badge/best-card-game-20261218-0000/madinzgod/sunharvest-duel/rank.svg)
-![reward](https://make.fun/badge/best-card-game-20261218-0000/madinzgod/sunharvest-duel/reward.svg)
+[![make.fun · best-card-game-20261218-0000](https://make.fun/badge/best-card-game-20261218-0000.svg)](https://make.fun/bounty/best-card-game-20261218-0000?utm_source=github&utm_medium=readme&utm_campaign=best-card-game-20261218-0000)
+[![rank](https://make.fun/badge/best-card-game-20261218-0000/madinzgod/sunharvest-duel/rank.svg)](https://make.fun/bounty/best-card-game-20261218-0000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-card-game-20261218-0000)
+[![reward](https://make.fun/badge/best-card-game-20261218-0000/madinzgod/sunharvest-duel/reward.svg)](https://make.fun/bounty/best-card-game-20261218-0000?utm_source=github&utm_medium=readme&utm_campaign=best-card-game-20261218-0000)
 
 Entry for the make.fun bounty **Make the best card game**:
 https://make.fun/bounty/best-card-game-20261218-0000

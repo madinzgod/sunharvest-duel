@@ -82,3 +82,16 @@ export const WARDENS = [
 ];
 
 export const HERO = { name: 'Keeper of the Terraces', hp: 62, energy: 3, draw: 5 };
+
+// Relics: after each warden, draft a card OR take the offered relic.
+// Each one bends a rule the player already understands.
+export const RELICS = {
+  sun_dial: { icon: '☀', name: 'Sun Dial',
+    text: 'Resonance grows to <b>+5</b> instead of +3.' },
+  rain_barrel: { icon: '🌧', name: 'Rain Barrel',
+    text: 'Heal <b>3 HP</b> at the start of every turn.' },
+  golden_sickle: { icon: '☾', name: 'Golden Sickle',
+    text: 'Your first attack each turn deals <b>+4</b> damage.' },
+  terrace_heart: { icon: '🌱', name: 'Terrace Heart',
+    text: '<b>+12</b> max HP, and heal 12 now.' },
+};
