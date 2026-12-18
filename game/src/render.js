@@ -74,6 +74,7 @@ export function renderBattle(run, { dealtUids = new Set() } = {}) {
     return `<div class="card-back" style="transform:rotate(${tilt}deg)">☀</div>`;
   }).join('');
 
+  $('floodgate-badge').classList.toggle('hidden', !b.floodgate);
   $('energy-orbs').innerHTML = Array.from({ length: Math.max(3, b.energy) }, (_, i) =>
     `<div class="orb${i < b.energy ? '' : ' spent'}"></div>`).join('');
   $('energy-text').textContent = `${b.energy} energy · turn ${b.turn}`;

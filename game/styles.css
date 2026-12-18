@@ -101,7 +101,20 @@ body{
 .orb.spent{background:radial-gradient(circle at 35% 30%,#475569,#1e293b);
   border-color:#64748b;box-shadow:none}
 #energy-text{font-weight:900;color:#fde68a}
+#floodgate-badge{margin-top:10px;background:linear-gradient(90deg,#0369a1,#0e7490);
+  border:1px solid #7dd3fc;border-radius:999px;padding:5px 12px;font-size:12.5px;
+  font-weight:900;letter-spacing:.5px;color:#e0f2fe}
 #piles{display:flex;gap:10px;margin-top:12px}
+.pile{cursor:pointer}.pile:hover{border-color:var(--gold-bright)}
+.deck-grid{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;max-width:980px;margin:18px auto}
+.deck-grid .card{margin:0;width:132px;height:188px;cursor:default}
+.deck-grid .card .art{height:72px}
+.deck-grid .card .cname{font-size:13.5px}
+.deck-grid .card .ctext{font-size:12px}
+#preview{position:fixed;z-index:65;pointer-events:none;background:rgba(8,24,15,.94);
+  border:2px solid var(--gold-bright);border-radius:12px;padding:9px 15px;
+  font-weight:800;font-size:15px;color:#fff7d6;box-shadow:0 12px 28px rgba(0,0,0,.6)}
+#preview.lethal{border-color:#f87171;color:#fecaca}
 .pile{background:rgba(255,248,231,.1);border:1px solid rgba(251,191,36,.4);border-radius:10px;
   padding:5px 12px;text-align:center}
 .pile b{font-size:19px;color:var(--cream)}

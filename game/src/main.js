@@ -4,7 +4,7 @@
 // Mouse: click a card to play it. Keyboard: 1-9 play, Space ends turn.
 import { CARDS, SUITS, WARDENS } from './cards.js';
 import {
-  newRun, startBattle, playCard, endTurn, rewardChoices, claimReward, canPlay,
+  newRun, startBattle, playCard, endTurn, rewardChoices, claimReward, canPlay, previewCard,
 } from './engine.js';
 import {
   cardElement, renderBattle, showResonance, hideResonance, setLog, showBanner,
@@ -54,8 +54,8 @@ function showTitle(helpOnly = false) {
         <p>Every warden shows its next move. Block the heavy blow, race the guard, weaken the charge.</p></div>
       <div class="how-box"><h3>☀ SUIT RESONANCE</h3>
         <p>Play two cards of one suit in a turn and the second hits +3 harder. ${suitLegend()}</p></div>
-      <div class="how-box"><h3>🌾 GROW YOUR DECK</h3>
-        <p>Beat a warden, draft 1 of 3 new cards, heal 10. Three wardens stand between you and the rain.</p></div>
+      <div class="how-box"><h3>🌊 FLOODGATE + DRAFT</h3>
+        <p>Play a 💧 Rain card and your Block stays standing next turn. Beat a warden, draft 1 of 3 cards, heal 10.</p></div>
     </div>
     <button class="big-btn" id="btn-start">${helpOnly ? 'BACK TO THE DUEL' : '▶ &nbsp;BEGIN THE HARVEST'}</button>
     <p class="tagline" style="font-size:15px">Click a card or press 1–9 · Space ends your turn · 3 energy, draw 5</p>`);
@@ -79,12 +79,57 @@ function beginRun() {
 function refresh(dealtUids) {
   const hand = renderBattle(run, { dealtUids });
   hand.querySelectorAll('.card').forEach((el) => {
-    el.addEventListener('click', () => {
-      const instance = run.battle.hand.find((c) => c.uid === Number(el.dataset.uid));
-      if (instance) playFromHand(instance, el);
-    });
+    const instance = run.battle.hand.find((c) => c.uid === Number(el.dataset.uid));
+    el.addEventListener('click', () => { if (instance) playFromHand(instance, el); });
+    el.addEventListener('mouseenter', () => { if (instance) showPreview(instance, el); });
+    el.addEventListener('mouseleave', hidePreview);
   });
 }
+
+// Hover preview: exactly what the card does right now — damage through
+// Block, the foe's HP after, Resonance and Floodgate included.
+function showPreview(instance, el) {
+  if (run.phase !== 'battle' || busy) return;
+  const p = previewCard(run, instance);
+  let preview = document.getElementById('preview');
+  if (!preview) {
+    preview = document.createElement('div');
+    preview.id = 'preview';
+    document.body.appendChild(preview);
+  }
+  const bits = [];
+  if (p.damage) bits.push(`⚔ ${p.through} damage → foe ${p.foeAfter} HP`);
+  if (p.block) bits.push(`🛡 +${p.block} Block`);
+  if (p.resonance) bits.push('☀ RESONANCE +3');
+  if (p.floodgate) bits.push('🌊 Floodgate: Block stays');
+  preview.textContent = (p.lethal ? '💀 LETHAL — ' : '') + (bits.join(' · ') || p.def.name);
+  preview.className = p.lethal ? 'lethal' : '';
+  const foe = $('foe-card').getBoundingClientRect();
+  preview.style.left = `${foe.left + foe.width / 2 - 130}px`;
+  preview.style.top = `${foe.bottom + 12}px`;
+}
+function hidePreview() {
+  const preview = document.getElementById('preview');
+  if (preview) preview.remove();
+}
+
+// Deck viewer: click the deck pile to inspect every card you own.
+function openDeckView() {
+  if (run.phase !== 'battle') return;
+  const counts = {};
+  for (const c of run.deck) counts[c.cardId] = (counts[c.cardId] || 0) + 1;
+  overlay(`
+    <div class="overlay-head" style="font-size:40px">🌾 YOUR DECK — ${run.deck.length} CARDS</div>
+    <div class="deck-grid" id="deck-grid"></div>
+    <button class="big-btn" id="btn-close-deck">BACK TO THE DUEL</button>`);
+  const grid = $('deck-grid');
+  for (const [cardId, n] of Object.entries(counts)) {
+    const el = cardElement(cardId, { keyHint: `×${n}` });
+    grid.appendChild(el);
+  }
+  $('btn-close-deck').addEventListener('click', closeOverlay);
+}
+$('deck-pile').addEventListener('click', openDeckView);
 
 function playFromHand(instance, el = null) {
   if (busy || run.phase !== 'battle') return;
@@ -261,12 +306,16 @@ function stageShot(kind) {
   if (kind === 'battle') {
     run.heroHp = 47;
     run.battle.foeHp = 52;
-    run.battle.heroBlock = 5;
+    run.battle.heroBlock = 8;
+    run.battle.floodgate = true;
     run.battle.suitsThisTurn = { sun: 1 };
     run.battle.chain = 1;
     showResonance('sun', 1);
-    setLog('Sunburst deals 16 (resonance!) · foe weakened by 4');
+    setLog('Sunburst deals 16 (resonance!) · Floodgate open — Block stays');
     refresh();
+    const sunCard = run.battle.hand.find((c) => CARDS[c.cardId].suit === 'sun')
+      || run.battle.hand[0];
+    if (sunCard) showPreview(sunCard, null);
     const foe = centerOf($('foe-card'));
     floatNumber(foe.x - 30, foe.y - 90, '-16', '#fecaca');
     burst(foe.x, foe.y, ['#f97316', '#fbbf24', '#fff7cc'], 26, 6);

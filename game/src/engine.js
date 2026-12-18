@@ -42,7 +42,7 @@ export function startBattle(run) {
     heroBlock: 0, energy: HERO.energy, turn: 1,
     drawPile: shuffle(run.deck.map((c) => makeInstance(c.cardId)), run.rng),
     hand: [], discardPile: [], limbo: [],
-    intentIndex: 0, weaken: 0, suitsThisTurn: {}, chain: 0,
+    intentIndex: 0, weaken: 0, suitsThisTurn: {}, chain: 0, floodgate: false,
     foeHandSize: 5, over: false, won: false,
   };
   run.battle = battle;
@@ -94,6 +94,9 @@ export function playCard(run, instance) {
   const resonance = seen >= 1;
   b.suitsThisTurn[def.suit] = seen + 1;
   b.chain = resonance ? b.chain + 1 : 0;
+  // Floodgate: any Rain card played this turn keeps your Block
+  // standing into the next turn instead of washing away.
+  if (def.suit === 'rain') b.floodgate = true;
 
   const events = [];
   for (const [op, base] of def.ops) {
@@ -149,7 +152,8 @@ export function endTurn(run) {
   if (run.heroHp <= 0) { b.over = true; b.won = false; run.phase = 'defeat'; return action; }
   b.turn++;
   b.energy = HERO.energy;
-  b.heroBlock = 0;
+  if (!b.floodgate) b.heroBlock = 0;
+  b.floodgate = false;
   b.suitsThisTurn = {};
   b.chain = 0;
   drawCards(run, HERO.draw);
@@ -176,6 +180,28 @@ export function claimReward(run, cardId) {
   run.act++;
   if (run.act >= WARDENS.length) { run.phase = 'victory'; return; }
   startBattle(run);
+}
+
+// What a card would do right now, for the hover preview: total damage
+// through the foe's Block, whether it resonates, and whether it kills.
+export function previewCard(run, instance) {
+  const b = run.battle;
+  const def = CARDS[instance.cardId];
+  const resonance = (b.suitsThisTurn[def.suit] || 0) >= 1;
+  let damage = 0, block = 0;
+  for (const [op, base] of def.ops) {
+    const amount = resonance && (op === 'dmg' || op === 'block')
+      ? base + RESONANCE_BONUS : base;
+    if (op === 'dmg') damage += amount;
+    if (op === 'block') block += amount;
+  }
+  const through = Math.max(0, damage - b.foeBlock);
+  return {
+    def, resonance, damage, block, through,
+    foeAfter: Math.max(0, b.foeHp - through),
+    lethal: through >= b.foeHp && damage > 0,
+    floodgate: def.suit === 'rain',
+  };
 }
 
 export function zoneInvariant(run) {
