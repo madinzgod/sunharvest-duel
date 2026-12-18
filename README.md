@@ -26,6 +26,9 @@ rice terraces; win them back one hand at a time.
   draft 1 of 3 cards (upgraded `+` cards from the second warden) or take
   a relic (Sun Dial, Rain Barrel, Golden Sickle, Terrace Heart), heal 10.
 - **Floodgate** — play a Rain card and your Block stays standing next turn.
+- **Mulligan + deck thinning** — redraw a dead opening hand once per
+  battle; at the reward, remove a card instead of drafting to keep the
+  deck lean. Each warden has its own painted portrait.
 - **Enrage** — below 30% HP a warden's blows land harder, shown in its intent.
 - **Hover preview** — exact damage through Block and the foe's HP after,
   Resonance and Floodgate included; lethal is called out.

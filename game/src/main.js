@@ -5,7 +5,7 @@
 import { CARDS, RELICS, SUITS, WARDENS } from './cards.js';
 import {
   newRun, startBattle, playCard, endTurn, rewardChoices, relicOffer, claimReward,
-  canPlay, previewCard,
+  canPlay, previewCard, canMulligan, mulligan, removeFromDeck,
 } from './engine.js';
 import {
   cardElement, renderBattle, showResonance, hideResonance, setLog, showBanner,
@@ -25,6 +25,13 @@ $('btn-sound').addEventListener('click', () => {
 });
 $('btn-help').addEventListener('click', () => showTitle(true));
 $('btn-end-turn').addEventListener('click', () => playerEndTurn());
+$('btn-mulligan').addEventListener('click', () => {
+  const drawn = mulligan(run);
+  if (!drawn) return;
+  setLog('Mulligan — opening hand redrawn. One use per battle.');
+  sfx.deal();
+  refresh(new Set(drawn.map((c) => c.uid)));
+});
 document.addEventListener('keydown', (e) => {
   if (run.phase !== 'battle' || busy) return;
   if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); playerEndTurn(); }
@@ -84,6 +91,7 @@ function beginRun() {
 
 function refresh(dealtUids) {
   const hand = renderBattle(run, { dealtUids });
+  $('btn-mulligan').classList.toggle('hidden', !canMulligan(run));
   hand.querySelectorAll('.card').forEach((el) => {
     const instance = run.battle.hand.find((c) => c.uid === Number(el.dataset.uid));
     el.addEventListener('click', () => { if (instance) playFromHand(instance, el); });
@@ -270,6 +278,7 @@ function showReward() {
     <p class="overlay-sub">The terraces breathe again. Draft one card — or take the relic — and heal 10 HP.</p>
     <div class="reward-row" id="reward-row"></div>
     ${relic ? `<button class="relic-btn" id="btn-relic">${relic.icon} TAKE THE RELIC: ${relic.name} — ${relic.text}</button>` : ''}
+    <br><button class="skip-link" id="btn-remove">✂ Or thin the deck — remove a card instead</button>
     <br><button class="skip-link" id="btn-skip">Skip the draft (heal 10 only)</button>`);
   const row = $('reward-row');
   run.rewardChoices.forEach((cardId) => {
@@ -284,6 +293,33 @@ function showReward() {
     });
   }
   $('btn-skip').addEventListener('click', () => { closeOverlay(); nextWarden(null); });
+  $('btn-remove').addEventListener('click', showRemovePicker);
+}
+
+// Deck thinning picker: click a card to remove it from the deck for
+// the rest of the run (heal 10 still applies), then the next warden.
+function showRemovePicker() {
+  const counts = {};
+  for (const c of run.deck) counts[c.cardId] = (counts[c.cardId] || 0) + 1;
+  overlay(`
+    <div class="overlay-head" style="font-size:40px">✂ THIN THE DECK — ${run.deck.length} CARDS</div>
+    <p class="overlay-sub">Remove one card for the rest of the run. A leaner deck draws its best cards more often.</p>
+    <div class="deck-grid" id="remove-grid"></div>
+    <button class="skip-link" id="btn-remove-back">← back to the draft</button>`);
+  const grid = $('remove-grid');
+  for (const [cardId, n] of Object.entries(counts)) {
+    const el = cardElement(cardId, { keyHint: `×${n}` });
+    el.style.cursor = 'pointer';
+    el.addEventListener('click', () => {
+      if (removeFromDeck(run, cardId)) {
+        closeOverlay();
+        nextWarden(null);
+        setLog(`Removed ${CARDS[cardId].name} — deck thinned to ${run.deck.length}.`);
+      }
+    });
+    grid.appendChild(el);
+  }
+  $('btn-remove-back').addEventListener('click', showReward);
 }
 
 function nextWarden(cardId, relicId = null) {

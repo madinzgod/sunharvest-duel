@@ -58,6 +58,10 @@ const INTENT_LABEL = {
 export function renderBattle(run, { dealtUids = new Set() } = {}) {
   const b = run.battle;
   renderRunMap(run);
+  if (b.warden.portrait && !$('foe-portrait').src.endsWith(b.warden.portrait)) {
+    $('foe-portrait').src = b.warden.portrait;
+    $('foe-portrait').alt = b.warden.name;
+  }
   $('foe-name').textContent = b.warden.name;
   $('foe-title').textContent = b.warden.title;
   $('foe-hp-fill').style.width = `${Math.max(0, (b.foeHp / b.foeMaxHp) * 100)}%`;

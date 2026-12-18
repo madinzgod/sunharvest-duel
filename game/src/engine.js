@@ -72,7 +72,7 @@ export function wardenFor(run) {
   return {
     name: `${base.name} ✦${cycle + 1}`,
     title: `endless harvest, cycle ${cycle + 1}`,
-    phase2: base.phase2,
+    phase2: base.phase2, portrait: base.portrait,
     hp: Math.round(base.hp * (1 + cycle * 0.35)),
     cycle: base.cycle.map(([kind, n]) =>
       [kind, kind === 'charge' ? n : n + cycle * 2]),
@@ -87,7 +87,7 @@ export function startBattle(run) {
     drawPile: shuffle(run.deck.map((c) => makeInstance(c.cardId)), run.rng),
     hand: [], discardPile: [], limbo: [],
     intentIndex: 0, weaken: 0, suitsThisTurn: {}, chain: 0, floodgate: false,
-    attackedThisTurn: false, phase2Announced: false,
+    attackedThisTurn: false, phase2Announced: false, mulliganUsed: false,
     foeHandSize: 5, over: false, won: false,
   };
   run.battle = battle;
@@ -126,6 +126,34 @@ export function drawCards(run, n) {
     drawn.push(card);
   }
   return drawn;
+}
+
+// Mulligan (v8): once per battle, before playing anything, shuffle
+// the opening hand back and redraw — the classic fix for a dead hand
+// of five Block cards against a guard intent. One use, turn 1 only.
+export function canMulligan(run) {
+  const b = run.battle;
+  return b && !b.over && b.turn === 1 && !b.mulliganUsed
+    && Object.keys(b.suitsThisTurn).length === 0;
+}
+export function mulligan(run) {
+  if (!canMulligan(run)) return null;
+  const b = run.battle;
+  b.mulliganUsed = true;
+  b.drawPile = shuffle([...b.drawPile, ...b.hand], run.rng);
+  b.hand = [];
+  return drawCards(run, HERO.draw);
+}
+
+// Deck thinning (v8): at the reward, removing a starter is often
+// stronger than adding a card — every added card dilutes the deck
+// (a specific card is 5/deckSize of a hand), so removal is offered
+// as a first-class reward choice.
+export function removeFromDeck(run, cardId) {
+  const i = run.deck.findIndex((c) => c.cardId === cardId);
+  if (i < 0 || run.deck.length <= 6) return false;
+  run.deck.splice(i, 1);
+  return true;
 }
 
 export function canPlay(run, instance) {

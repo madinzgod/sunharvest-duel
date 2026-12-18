@@ -118,13 +118,13 @@ export const REWARD_POOL = Object.keys(CARDS)
 // shows the numbers, so the phase is a planning problem, never a surprise.
 export const WARDENS = [
   { name: 'The Cracked Scarecrow', title: 'first warden of the dry rows', hp: 52,
-    phase2: 'STRAW UNBOUND',
+    portrait: 'assets/warden-scarecrow.jpg', phase2: 'STRAW UNBOUND',
     cycle: [['attack', 9], ['attack', 11], ['guard', 9], ['heavy', 16]] },
   { name: 'The Sun-Eater', title: 'second warden, drinker of noon', hp: 72,
-    phase2: 'ECLIPSE HUNGER',
+    portrait: 'assets/warden-suneater.jpg', phase2: 'ECLIPSE HUNGER',
     cycle: [['attack', 11], ['charge', 0], ['heavy', 20], ['guard', 11], ['attack', 13]] },
   { name: 'The Drought King', title: 'last warden of the cracked fields', hp: 96,
-    phase2: 'THE CRACKED CROWN',
+    portrait: 'assets/warden-king.jpg', phase2: 'THE CRACKED CROWN',
     cycle: [['attack', 12], ['attack', 14], ['guard', 13], ['charge', 0], ['heavy', 23]] },
 ];
 
